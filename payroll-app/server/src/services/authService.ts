@@ -7,7 +7,12 @@ import logger from '../utils/logger.js';
 import db from '../db.js';
 import { encrypt } from '../utils/crypto.js';
 import { notifyNewUserRegistration, notifyRefreshTokenReuse } from '../utils/discord.js';
-import { userRepository, type UserRow } from '../repositories/userRepository.js';
+import {
+  userRepository,
+  hasPassword,
+  NO_PASSWORD,
+  type UserRow,
+} from '../repositories/userRepository.js';
 import {
   refreshTokenRepository,
   type RefreshTokenRow,
@@ -26,6 +31,7 @@ import {
 } from '../utils/errors.js';
 import { mailService } from './mailService.js';
 import { mfaService } from './mfaService.js';
+import { passkeyService, type SignupPasskey } from './passkeyService.js';
 import { isStrongAmr } from './oidcService.js';
 import { mfaRepository } from '../repositories/mfaRepository.js';
 import { alertAdminGranted, alertAdminLogin } from '../utils/securityAlerts.js';
@@ -55,6 +61,7 @@ export type SessionMethod = 'password' | 'totp' | 'passkey' | 'oidc' | 'register
 // パスワードが合ったあと、認証アプリのコードを待つ間の目印（Cookie に入れる署名付きトークン）
 const MFA_PENDING_AUDIENCE = 'mfa-pending';
 const MFA_PENDING_TTL = '5m';
+export const MFA_PENDING_MS = 5 * 60 * 1000;
 
 /**
  * 管理者はパスワードだけではログインさせない（パスキーか Authentik を使う）。
@@ -128,7 +135,11 @@ export const authService = {
       return null;
     }
 
-    const validPassword = await verifyPassword(password, user.password_hash);
+    // パスワード無しのアカウントは、パスワードでは入れない（間違いと同じ応答にする）。
+    // 照合にかかる時間も揃え、パスワード無しのアカウントだと見分けられないようにする
+    const validPassword = hasPassword(user)
+      ? await verifyPassword(password, user.password_hash)
+      : (await verifyPassword(password, DUMMY_PASSWORD_HASH)) && false;
     if (!validPassword) {
       logger.warn(`Failed login attempt for username: ${username}`);
       recordSecurityEvent(user.id, 'login_failed', ctx, 'password');
@@ -145,23 +156,26 @@ export const authService = {
     // Authentik に届かないとき（null）は DB の role を据え置く（ログインは止めない）。
     const role = user.oidc_sub ? await authService.syncRoleFromAuthentik(user) : user.role;
 
-    // 認証アプリを登録している人は、コードの入力に進む（ここではまだログインさせない）。
-    // ただし、前にコードを通して「この端末を記憶」した端末なら、期限まではコードを求めない
-    if (
-      mfaService.totpEnabled(user) &&
-      ctx.deviceId &&
-      sessionRepository.isDeviceTrusted(user.id, deviceHash(ctx.deviceId))
-    ) {
-      const role = user.oidc_sub ? await authService.syncRoleFromAuthentik(user) : user.role;
-      const authUser: AuthUser = { id: user.id, username: user.username, role };
-      logger.info(`User logged in on a trusted device: ${user.username}`);
-      return { user: authUser, ...authService.startSession(authUser, 'totp', ctx) };
-    }
     // 二つ目の手段を持つ人は、パスワードが合ったら二段階目（認証アプリのコード・パスキー・Authentik の
     // どれか）に進む。ここではまだログインさせない（パスワードだけでは入れない）
     const needsSecondStep = mfaService.enforced()
       ? mfaService.hasSecondFactor(user)
       : mfaService.totpEnabled(user);
+    // ただし、前に二段階目（コードかパスキー）を通して「この端末を記憶」した端末なら、期限までは求めない
+    if (
+      needsSecondStep &&
+      ctx.deviceId &&
+      sessionRepository.isDeviceTrusted(user.id, deviceHash(ctx.deviceId))
+    ) {
+      const authUser: AuthUser = { id: user.id, username: user.username, role };
+      logger.info(`User logged in on a trusted device: ${user.username}`);
+      const method = mfaService.totpEnabled(user)
+        ? 'totp'
+        : mfaRepository.countPasskeys(user.id) > 0
+          ? 'passkey'
+          : 'password';
+      return { user: authUser, ...authService.startSession(authUser, method, ctx) };
+    }
     if (needsSecondStep) {
       const mfaPending = authService.issueMfaPending(user.id);
       return {
@@ -202,7 +216,7 @@ export const authService = {
     } catch {
       throw new AuthenticationError(
         'もう一度ユーザー名とパスワードから入力してください',
-        ErrorCodes.AUTH_TOKEN_EXPIRED,
+        ErrorCodes.AUTH_MFA_PENDING_EXPIRED,
       );
     }
   },
@@ -211,11 +225,25 @@ export const authService = {
   async completeMfaPasskeyLogin(
     user: UserRow,
     ctx: RequestContext = {},
+    rememberDevice = false,
   ): Promise<{ user: AuthUser; token: string; refreshToken: string }> {
     const role = user.oidc_sub ? await authService.syncRoleFromAuthentik(user) : user.role;
     const authUser: AuthUser = { id: user.id, username: user.username, role };
     logger.info(`User logged in with password + passkey: ${user.username}`);
-    return { user: authUser, ...authService.startSession(authUser, 'passkey', ctx) };
+    const session = authService.startSession(authUser, 'passkey', ctx);
+    if (rememberDevice) authService.trustDevice(user.id, ctx);
+    return { user: authUser, ...session };
+  },
+
+  /** 二段階目を通した端末を、期限（30 日）まで記憶する */
+  trustDevice(userId: number, ctx: RequestContext): void {
+    if (!ctx.deviceId) return;
+    sessionRepository.trustDevice(
+      userId,
+      deviceHash(ctx.deviceId),
+      new Date(Date.now() + MFA_TRUST_MS).toISOString(),
+    );
+    recordSecurityEvent(userId, 'device_trusted', ctx);
   },
 
   /** 大事な操作の前の本人確認をパスキーで済ませた */
@@ -251,14 +279,7 @@ export const authService = {
     // 先にログインを始める（初めての端末ならここで「新しい端末」のお知らせが出る）。そのあとで記憶する
     const session = authService.startSession(authUser, 'totp', ctx);
     // 回復コードで入ったとき（端末を失くした等）は記憶しない
-    if (rememberDevice && used === 'totp' && ctx.deviceId) {
-      sessionRepository.trustDevice(
-        user.id,
-        deviceHash(ctx.deviceId),
-        new Date(Date.now() + MFA_TRUST_MS).toISOString(),
-      );
-      recordSecurityEvent(user.id, 'device_trusted', ctx);
-    }
+    if (rememberDevice && used === 'totp') authService.trustDevice(user.id, ctx);
     return { user: authUser, ...session };
   },
 
@@ -378,6 +399,11 @@ export const authService = {
   ): Promise<void> {
     const user = userRepository.findById(userId);
     if (!user || !sessionId) throw new AuthenticationError('ログインし直してください');
+    if (!hasPassword(user)) {
+      throw new ValidationError(
+        'パスワードを設定していません。パスキーか Authentik で確認してください',
+      );
+    }
     if (!(await verifyPassword(password, user.password_hash))) {
       recordSecurityEvent(userId, 'reauth_failed', ctx);
       throw new AuthenticationError(
@@ -570,7 +596,27 @@ export const authService = {
   },
 
   /** 連携を解除する。解除後はアプリ側の role が正に戻る（Authentik のグループには触らない） */
+  /**
+   * パスワードを外す（パスキーか Authentik だけで入るようにする）。ほかのログイン手段が無ければ断る。
+   * 失くしたときは「パスワードを忘れた方」（メール）か管理者がパスワードを付け直す。
+   * 付け直しても二段階目は残るので、メールだけでは入れない
+   */
+  removePassword(userId: number, ctx: RequestContext = {}): void {
+    const user = userRepository.findById(userId);
+    if (!user) throw new AuthenticationError('ログインし直してください');
+    if (!hasPassword(user)) return;
+    if (!user.oidc_sub && mfaRepository.countPasskeys(userId) === 0) {
+      throw new ValidationError(
+        'パスワードを外すには、先にパスキーを登録するか Authentik と連携してください',
+      );
+    }
+    userRepository.updatePassword(userId, NO_PASSWORD);
+    recordSecurityEvent(userId, 'password_removed', ctx);
+    logger.info(`Password removed: user #${userId}`);
+  },
+
   unlinkOidc(userId: number, ctx: RequestContext = {}): void {
+    mfaService.assertKeepsLoginMethod(userId, 'oidc');
     mfaService.assertKeepsSecondFactor(userId, 'oidc');
     userRepository.setOidcSub(userId, null);
     userRepository.setOidcMfaAt(userId, null);
@@ -583,7 +629,8 @@ export const authService = {
    */
   async register(
     username: string,
-    password: string,
+    // 省くとパスワード無しのアカウントになる（登録の途中で作ったパスキー extras.passkey が要る）
+    password: string | undefined,
     rates?: {
       start_date: string;
       wage_1_student: string | number;
@@ -596,13 +643,26 @@ export const authService = {
     },
     ctx: RequestContext = {},
     displayName?: string,
+    // 登録の途中で済ませたもの。アカウントと一緒にまとめて保存する
+    extras: {
+      verifiedEmail?: string | null;
+      passkey?: SignupPasskey | null;
+      passkeyName?: string;
+    } = {},
   ): Promise<{ user: AuthUser; token: string; refreshToken: string }> {
-    await authService.assertNotPwned(password);
-    const hash = await hashPassword(password);
+    let hash = NO_PASSWORD;
+    if (password) {
+      await authService.assertNotPwned(password);
+      hash = await hashPassword(password);
+    }
     const calendarToken = crypto.randomBytes(32).toString('hex');
 
     const registerTransaction = db.transaction(() => {
       const userId = userRepository.create(username, hash, calendarToken, displayName || username);
+      if (extras.verifiedEmail) userRepository.setEmail(Number(userId), extras.verifiedEmail);
+      if (extras.passkey) {
+        passkeyService.saveSignupPasskey(Number(userId), extras.passkey, extras.passkeyName ?? '');
+      }
 
       if (rates) {
         const {
@@ -711,11 +771,13 @@ export const authService = {
         return { ...authService.continueSession(authUser, session, ctx), user: authUser };
       }
 
-      // グレース外の再利用は盗用の強いシグナル — ユーザーの全トークンを無効化する。
+      // グレース外の再利用は盗用の強いシグナル — ユーザーの全トークンとログイン（sessions）を無効化する。
+      // sessions も切らないと、盗んだ側が直前に得たアクセストークン（15 分）が生き残り、
+      // 「ログイン中の端末」にも残り続ける。記憶した端末も解除する（#143）
       logger.warn('Revoked refresh token reused — revoking all tokens for user', {
         userId: row.user_id,
       });
-      refreshTokenRepository.revokeAllForUser(row.user_id);
+      authService.revokeAllUserTokens(row.user_id);
       notifyRefreshTokenReuse({ userId: row.user_id });
       return null;
     }
@@ -802,11 +864,12 @@ export const authService = {
   /**
    * Revoke all tokens for a user (password change). ログイン（sessions）もすべて切る
    */
-  revokeAllUserTokens(userId: number): void {
-    sessionRepository.revokeAllForUser(userId);
+  /** keepSessionId: 本人が自分の画面でパスワードを変えたときの、今のログインだけは残す */
+  revokeAllUserTokens(userId: number, keepSessionId?: string): void {
+    sessionRepository.revokeAllForUser(userId, keepSessionId);
     // パスワード変更・再設定・二段階のリセットでは、記憶した端末も解除する
     sessionRepository.clearTrustedDevices(userId);
-    refreshTokenRepository.revokeAllForUser(userId);
+    refreshTokenRepository.revokeAllForUser(userId, keepSessionId);
   },
 
   /**

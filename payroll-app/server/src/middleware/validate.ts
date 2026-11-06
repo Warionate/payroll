@@ -111,7 +111,8 @@ export const registerValidation = z
   .object({
     username: loginIdField,
     display_name: displayNameField.optional(),
-    password: passwordSchema,
+    // 省くとパスワード無しのアカウント（登録の直後にパスキーを作る）
+    password: passwordSchema.optional(),
     rates: optionalRatesSchema,
     // メール送信が有効な環境では必須（authController.register で判定）。確認メールのリンクで有効になる
     email: z
@@ -122,11 +123,14 @@ export const registerValidation = z
       .max(254)
       .optional(),
   })
-  .refine((data) => !data.password.toLowerCase().includes(data.username.toLowerCase()), {
-    message: 'パスワードにユーザー名を含めることはできません',
-    path: ['password'],
-  })
-  .refine((data) => !COMMON_PASSWORDS.includes(data.password.toLowerCase()), {
+  .refine(
+    (data) => !data.password || !data.password.toLowerCase().includes(data.username.toLowerCase()),
+    {
+      message: 'パスワードにユーザー名を含めることはできません',
+      path: ['password'],
+    },
+  )
+  .refine((data) => !data.password || !COMMON_PASSWORDS.includes(data.password.toLowerCase()), {
     message: 'そのパスワードは使用できません（推測されやすいパスワードです）',
     path: ['password'],
   });

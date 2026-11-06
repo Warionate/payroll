@@ -1,7 +1,7 @@
 /**
  * Refresh Token Repository - refresh_tokens table (Drizzle ORM)
  */
-import { eq, or, lt, sql } from 'drizzle-orm';
+import { and, eq, isNull, ne, or, lt, sql } from 'drizzle-orm';
 import { drizzleDb as db } from '../db.js';
 import { refreshTokens } from '../schema.js';
 
@@ -36,9 +36,20 @@ export const refreshTokenRepository = {
       .run();
   },
 
-  revokeAllForUser(userId: number): void {
+  revokeAllForUser(userId: number, exceptSessionId?: string): void {
     // 全無効化（パスワード変更・盗用検知）はグレース対象にしないため revoked_at は付けない。
-    db.update(refreshTokens).set({ revoked: 1 }).where(eq(refreshTokens.user_id, userId)).run();
+    // exceptSessionId: 本人が自分でパスワードを変えたときの、今のログインだけは残す
+    db.update(refreshTokens)
+      .set({ revoked: 1 })
+      .where(
+        and(
+          eq(refreshTokens.user_id, userId),
+          exceptSessionId
+            ? or(isNull(refreshTokens.session_id), ne(refreshTokens.session_id, exceptSessionId))
+            : undefined,
+        ),
+      )
+      .run();
   },
 
   deleteByToken(token: string): void {

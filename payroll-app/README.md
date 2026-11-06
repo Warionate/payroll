@@ -112,13 +112,19 @@ payroll-app/
 
 | ドキュメント                             | 内容                                            |
 | ---------------------------------------- | ----------------------------------------------- |
+| [ARCHITECTURE.md](./ARCHITECTURE.md)     | 全体構成図と内部レイヤー                        |
 | [USAGE.md](./USAGE.md)                   | エンドユーザー向け操作ガイド                    |
+| [DEPLOYMENT.md](./DEPLOYMENT.md)         | 本番デプロイ手順（OCI x86 / ARM）               |
+| [OPERATIONS.md](./OPERATIONS.md)         | 運用・バックアップ・トラブルシューティング      |
+| [BACKUP_SETUP.md](./BACKUP_SETUP.md)     | OCI Object Storage バックアップ設定             |
+| [SECURITY.md](./SECURITY.md)             | セキュリティ実装状況と改善タスク                |
+| [CHANGELOG.md](./CHANGELOG.md)           | 変更履歴                                        |
 | [client/TESTING.md](./client/TESTING.md) | フロントエンドテストガイド                      |
 | [worker/README.md](./worker/README.md)   | Cloudflare Worker（メンテナンスフォールバック） |
 
 ### 関連リポジトリ
 
-- **[payroll-status](../payroll-status)** — ステータスページ / Discord Bot / ヘルスチェック常駐サーバー。`payroll-status.warionate.com` で公開。Cloudflare Worker はこのサーバーの `/api/maintenance-status` を参照してメンテ判定を行う。本リポジトリの外（別サーバー `payroll-status` に PM2 で常駐）。
+- **[payroll-status](https://github.com/Warionate/payroll-status)** — ステータスページ / Discord Bot / ヘルスチェック常駐サーバー。`payroll-status.warionate.com` で公開。Cloudflare Worker はこのサーバーの `/api/maintenance-status` を参照してメンテ判定を行う。本リポジトリの外（別サーバー `payroll-status` に PM2 で常駐）。
 
 ---
 

@@ -12,7 +12,7 @@
 import crypto from 'node:crypto';
 import { mfaRepository } from '../repositories/mfaRepository.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
-import { userRepository, type UserRow } from '../repositories/userRepository.js';
+import { userRepository, hasPassword, type UserRow } from '../repositories/userRepository.js';
 import { encrypt, decrypt } from '../utils/crypto.js';
 import { currentStep, generateTotpSecret, totpUri, verifyTotp } from '../utils/totp.js';
 import { recordSecurityEvent, type RequestContext } from '../utils/securityLog.js';
@@ -86,7 +86,11 @@ export const mfaService = {
     return {
       // メール送信が無効な環境では確認メールを送れないので求めない
       email: !user.email && mailService.isEnabled(),
-      mfa: !mfaService.hasSecondFactor(user),
+      // パスワード無しの人は、ログインに使える手段（パスキーか Authentik 連携）が要る。
+      // 認証アプリはパスワードのあとでしか使わないので数えない
+      mfa: hasPassword(user)
+        ? !mfaService.hasSecondFactor(user)
+        : mfaRepository.countPasskeys(user.id) === 0 && !user.oidc_sub,
       loginId: !isValidLoginId(user.username),
       deadline: user.setup_deadline ?? null,
     };
@@ -111,6 +115,10 @@ export const mfaService = {
     const user = userRepository.findById(userId);
     if (!user) throw new MfaError('ユーザーが見つかりません');
     if (mfaService.totpEnabled(user)) throw new MfaError('認証アプリは登録済みです');
+    // 認証アプリはパスワードのあとに入れるコード。パスワードの無い人には使い道が無い
+    if (!hasPassword(user)) {
+      throw new MfaError('パスワードを設定していないので、認証アプリは使えません');
+    }
     const secret = generateTotpSecret();
     mfaRepository.setPendingTotp(userId, encrypt(secret)!);
     return { secret, uri: totpUri(secret, user.username, TOTP_ISSUER) };
@@ -177,6 +185,22 @@ export const mfaService = {
     if (!totp && !oidc && passkeys <= 0) {
       throw new ValidationError(
         '二段階認証の手段がなくなるため外せません。先に別の手段（パスキー・認証アプリ）を登録してください',
+      );
+    }
+  },
+
+  /**
+   * パスワード無しの人が、パスキー・Authentik 連携を外す前に呼ぶ。外すとログインの手段が
+   * 何も残らないなら断る（強制しない環境でも。締め出されるため）
+   */
+  assertKeepsLoginMethod(userId: number, removing: 'passkey' | 'oidc'): void {
+    const user = userRepository.findById(userId);
+    if (!user || hasPassword(user)) return;
+    const oidc = removing !== 'oidc' && Boolean(user.oidc_sub);
+    const passkeys = mfaRepository.countPasskeys(userId) - (removing === 'passkey' ? 1 : 0);
+    if (!oidc && passkeys <= 0) {
+      throw new ValidationError(
+        'ログインの手段がなくなるため外せません。先にパスワードを設定するか、別のパスキーを登録してください',
       );
     }
   },

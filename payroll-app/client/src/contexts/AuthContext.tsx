@@ -1,7 +1,7 @@
 import React, { createContext, useState, useEffect, useContext, useCallback, useRef } from 'react';
 import axios from 'axios';
 import { setupInterceptors, resetInterceptorState } from '../api';
-import { authApi } from '../api/auth';
+import { authApi, MFA_PENDING_EXPIRED } from '../api/auth';
 import { startAuthentication } from '@simplewebauthn/browser';
 import { useQueryClient } from '@tanstack/react-query';
 import { formatApiError } from '../utils/apiError';
@@ -25,6 +25,13 @@ function isMaintenanceError(err: unknown): boolean {
 // 見える。確定的な 401 以外（ネットワークエラー・タイムアウト・中断）は不確定として
 // 数回リトライしてから諦める。
 const INIT_MAX_RETRIES = 3;
+
+/** 二段階目の目印（パスワードのあとの 5 分）が切れていた */
+function isPendingExpired(error: unknown): boolean {
+  return (
+    (error as AxiosError<{ errorCode?: number }>)?.response?.data?.errorCode === MFA_PENDING_EXPIRED
+  );
+}
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
@@ -305,7 +312,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     try {
       const data = await authApi.login(username, password);
       if (data.mfaRequired) {
-        return { success: false as const, mfaRequired: true, methods: data.methods ?? ['totp'] };
+        return {
+          success: false as const,
+          mfaRequired: true,
+          methods: data.methods ?? ['totp'],
+          expiresAt: data.expiresAt,
+        };
       }
       setUser(data.user ?? null);
       return { success: true as const };
@@ -324,11 +336,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       return {
         success: false as const,
         error: formatApiError(error, 'コードを確認できませんでした'),
+        expired: isPendingExpired(error),
       };
     }
   };
 
-  const loginSecondPasskey = async () => {
+  const loginSecondPasskey = async (remember = false) => {
     try {
       const options = await authApi.loginPasskeyOptions();
       let response;
@@ -340,13 +353,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         }
         throw error;
       }
-      const data = await authApi.loginPasskeyVerify(response);
+      const data = await authApi.loginPasskeyVerify(response, remember);
       setUser(data.user);
       return { success: true as const };
     } catch (error) {
       return {
         success: false as const,
         error: formatApiError(error, 'パスキーで確認できませんでした'),
+        expired: isPendingExpired(error),
       };
     }
   };
@@ -366,16 +380,21 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return () => window.removeEventListener('account-setup-required', handler);
   }, [refreshUser]);
 
-  const loginWithPasskey = async () => {
+  const loginWithPasskey = async ({ autofill = false }: { autofill?: boolean } = {}) => {
     resetInterceptorState();
     try {
       const options = await authApi.passkeyLoginOptions();
       let response;
       try {
-        response = await startAuthentication({ optionsJSON: options });
+        response = await startAuthentication({
+          optionsJSON: options,
+          useBrowserAutofill: autofill,
+        });
       } catch (error) {
-        // 端末のダイアログを閉じた・対応するパスキーが無い（NotAllowedError）は失敗扱いにしない
-        if ((error as Error).name === 'NotAllowedError') {
+        // 端末のダイアログを閉じた・対応するパスキーが無い（NotAllowedError）は失敗扱いにしない。
+        // 入力候補の待ち受けを、ボタンでのログインなどが打ち切った（AbortError）ときも同じ
+        const name = (error as Error).name;
+        if (name === 'NotAllowedError' || name === 'AbortError') {
           return { success: false as const, cancelled: true };
         }
         throw error;
@@ -394,10 +413,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const register = async (
     username: string,
-    password: string,
+    password: string | undefined,
     rates: RateInput,
     email?: string,
     displayName?: string,
+    passkeyName?: string,
   ) => {
     resetInterceptorState();
     try {
@@ -407,10 +427,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         rates,
         email || undefined,
         displayName || undefined,
+        passkeyName,
       );
       const { user } = data;
       setUser(user);
-      return { success: true as const, emailVerificationSent: Boolean(data.emailVerificationSent) };
+      return { success: true as const };
     } catch (error) {
       console.error('Registration failed:', error);
       const axiosError = error as AxiosError<{ error: string; details?: string }>;

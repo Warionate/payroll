@@ -37,7 +37,7 @@ export const userController = {
   async updatePassword(req: Request, res: Response) {
     const userId = parseInt(req.params.id as string, 10);
     const { password, currentPassword } = req.body;
-    await userService.updatePassword(userId, password, req.user!, currentPassword);
+    await userService.updatePassword(userId, password, req.user!, currentPassword, req.sessionId);
     res.json({ message: 'updated' });
   },
 

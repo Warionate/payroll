@@ -12,6 +12,8 @@ export interface User {
   setup_deadline?: string | null;
   /** まだ済ませていない最初の設定（ログイン・/me の応答にだけ付く） */
   setup?: AccountSetup;
+  /** パスワードを持っているか。false はパスキー・Authentik だけで入るアカウント（ログイン・/me の応答にだけ付く） */
+  hasPassword?: boolean;
 }
 
 export interface AccountSetup {

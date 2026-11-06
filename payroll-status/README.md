@@ -64,11 +64,11 @@ http://localhost:4002 でアクセス。
 1. Discord の通知先チャンネルで **チャンネルの編集 → 連携サービス → ウェブフック → 新しいウェブフック**
 2. Webhook URL をコピー → `.env` の `DISCORD_WEBHOOK_URL` に設定
 
-### 4. 本番デプロイ 
+### 4. 本番デプロイ (OCI AMD)
 
 ```bash
 # SSH でサーバーに接続（Windows からは PowerShell の ssh を使う）
-ssh <user>@<status-server>
+ssh localadmin@payroll-status
 
 # スワップ設定 (1GB RAM のため推奨)
 sudo fallocate -l 2G /swapfile
@@ -79,8 +79,8 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
 # リポジトリ clone
 cd ~
-git clone git@github.com:Warionate/payroll.git
-cd payroll/payroll-status
+git clone git@github.com:Warionate/payroll-status.git
+cd payroll-status
 
 # セットアップ
 npm ci
@@ -94,8 +94,9 @@ pm2 save
 pm2 startup
 # 表示されたコマンドを実行
 
-# 週次バックアップ（OS TZ = UTC。毎週月曜 05:00 JST）
+# 週次バックアップ（OS TZ = Asia/Tokyo。毎週月曜 05:00 JST）
 crontab -e
+# 0 5 * * 1 /opt/warion/payroll-status/tools/backup-status-db.sh >> /opt/warion/payroll-status/backup.log 2>&1
 ```
 
 ### 5. Cloudflare Tunnel
@@ -115,7 +116,7 @@ Cloudflare DNS に `payroll-status.warionate.com` の CNAME（→ `<tunnel-id>.c
 ## 更新手順
 
 ```bash
-ssh <user>@<status-server>
+ssh localadmin@payroll-status
 cd ~/payroll-status
 ./server-deploy.sh
 ```

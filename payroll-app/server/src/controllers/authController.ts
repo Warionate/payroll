@@ -2,11 +2,20 @@
  * Auth Controller - handles HTTP request/response for authentication
  */
 import type { Request, Response, NextFunction } from 'express';
-import { authService } from '../services/authService.js';
+import jwt from 'jsonwebtoken';
+import { authService, MFA_PENDING_MS } from '../services/authService.js';
+import {
+  signupService,
+  SignupError,
+  SIGNUP_CODE_TTL_MS,
+  SIGNUP_PROOF_TTL_MS,
+  SIGNUP_CHALLENGE_TTL_MS,
+} from '../services/signupService.js';
+import { isValidLoginId } from '@payroll/shared';
 import { oidcService } from '../services/oidcService.js';
 import { passkeyService, PasskeyError } from '../services/passkeyService.js';
 import { emailService, EmailError } from '../services/emailService.js';
-import { userRepository } from '../repositories/userRepository.js';
+import { userRepository, hasPassword } from '../repositories/userRepository.js';
 import { mfaService, MfaError } from '../services/mfaService.js';
 import type { AuthUser } from '../types/auth.js';
 import logger from '../utils/logger.js';
@@ -71,6 +80,8 @@ function withSetup(user: AuthUser) {
     username: row?.username ?? user.username,
     display_name: row?.display_name ?? row?.username ?? user.username,
     setup: mfaService.setupStatus(row),
+    // パスワード無しのアカウントか（設定画面・本人確認の画面が出し分ける）
+    hasPassword: row ? hasPassword(row) : true,
   };
 }
 
@@ -116,6 +127,32 @@ function takePasskeyChallengeCookie(req: Request, res: Response): string | undef
   return id;
 }
 
+// 新規登録の途中の状態（メールの確認コード・確認済みの印・パスキーの作成）。/api/auth/register* だけに送る
+const SIGNUP_COOKIE_PATH = '/api/auth/register';
+const SIGNUP_CODE_COOKIE = 'signup_code';
+const SIGNUP_EMAIL_COOKIE = 'signup_email';
+const SIGNUP_PASSKEY_CHALLENGE_COOKIE = 'signup_passkey_challenge';
+const SIGNUP_PASSKEY_COOKIE = 'signup_passkey';
+
+function setSignupCookie(res: Response, name: string, value: string, maxAge: number) {
+  res.cookie(name, value, {
+    ...cookieOptions(process.env.NODE_ENV === 'production'),
+    path: SIGNUP_COOKIE_PATH,
+    maxAge,
+  });
+}
+
+function clearSignupCookies(res: Response) {
+  for (const name of [
+    SIGNUP_CODE_COOKIE,
+    SIGNUP_EMAIL_COOKIE,
+    SIGNUP_PASSKEY_CHALLENGE_COOKIE,
+    SIGNUP_PASSKEY_COOKIE,
+  ]) {
+    res.clearCookie(name, { path: SIGNUP_COOKIE_PATH });
+  }
+}
+
 export const authController = {
   async login(req: Request, res: Response, next: NextFunction) {
     const { username, password } = req.body;
@@ -138,7 +175,12 @@ export const authController = {
           result.methods.passkey && passkeyService.isEnabled() && 'passkey',
           result.methods.oidc && oidcService.isEnabled() && 'oidc',
         ].filter(Boolean) as string[];
-        res.json({ mfaRequired: methods[0] ?? 'totp', methods });
+        // 目印の期限。画面は残り時間を出し、切れたら最初の入力に戻す
+        res.json({
+          mfaRequired: methods[0] ?? 'totp',
+          methods,
+          expiresAt: Date.now() + MFA_PENDING_MS,
+        });
         return;
       }
 
@@ -202,10 +244,31 @@ export const authController = {
 
   async register(req: Request, res: Response, next: NextFunction) {
     const { username, password, rates, email, display_name } = req.body;
-    // メール送信が有効な環境では、登録時にメールアドレスも必須にする
-    if (emailService.isEnabled() && !email) {
-      res.status(400).json({ error: 'メールアドレスは必須です' });
-      return;
+    // メール送信が有効な環境では、登録の途中でコードを確かめたメールアドレスが要る
+    let verifiedEmail: string | null = null;
+    if (emailService.isEnabled()) {
+      if (!email) {
+        res.status(400).json({ error: 'メールアドレスは必須です' });
+        return;
+      }
+      verifiedEmail = signupService.verifiedEmail(req.cookies?.[SIGNUP_EMAIL_COOKIE]);
+      if (!verifiedEmail || verifiedEmail !== String(email).trim().toLowerCase()) {
+        res.status(400).json({ error: 'メールアドレスの確認コードを入力してください' });
+        return;
+      }
+    }
+    // パスワード無しのアカウントは、登録の途中で作ったパスキーが要る（同じユーザー ID で作ったもの）
+    let passkey = null;
+    if (!password) {
+      passkey = signupService.readPasskey(req.cookies?.[SIGNUP_PASSKEY_COOKIE]);
+      if (!passkeyService.isEnabled() || !passkey || passkey.username !== username) {
+        res.status(400).json({
+          error: passkeyService.isEnabled()
+            ? 'パスキーを作ってください'
+            : 'パスワードを入力してください',
+        });
+        return;
+      }
     }
     try {
       const result = await authService.register(
@@ -214,23 +277,11 @@ export const authController = {
         rates,
         requestContext(req, res),
         display_name,
+        { verifiedEmail, passkey, passkeyName: String(req.body?.passkey_name ?? '') },
       );
+      clearSignupCookies(res);
       setAuthCookies(res, result.token, result.refreshToken);
-
-      // 確認メールを送る。失敗してもアカウントは作成済みのまま（設定画面から送り直せる）
-      let emailVerificationSent = false;
-      if (email && emailService.isEnabled()) {
-        try {
-          await emailService.requestVerification(result.user.id, email);
-          emailVerificationSent = true;
-        } catch (err) {
-          logger.warn('Verification mail at registration failed', {
-            userId: result.user.id,
-            error: (err as Error).message,
-          });
-        }
-      }
-      res.json({ user: withSetup(result.user), emailVerificationSent });
+      res.json({ user: withSetup(result.user) });
     } catch (err) {
       const error = err as Error;
       if (
@@ -246,6 +297,117 @@ export const authController = {
         return;
       }
       next(err);
+    }
+  },
+
+  /** 新規登録の途中: メールアドレスに確認コードを送る */
+  async signupEmailStart(req: Request, res: Response) {
+    if (!emailService.isEnabled()) {
+      res.status(404).json({ error: 'Not found' });
+      return;
+    }
+    try {
+      const { token, email } = await signupService.sendEmailCode(String(req.body?.email ?? ''));
+      setSignupCookie(res, SIGNUP_CODE_COOKIE, token, SIGNUP_CODE_TTL_MS);
+      res.clearCookie(SIGNUP_EMAIL_COOKIE, { path: SIGNUP_COOKIE_PATH });
+      res.json({ sent: true, email });
+    } catch (err) {
+      if (err instanceof SignupError) {
+        res.status(400).json({ error: err.message });
+        return;
+      }
+      // メールサーバに届かない等。画面には理由の分かる言葉で返し、詳細はログに残す
+      logger.error('Signup email code could not be sent', { error: (err as Error).message });
+      res
+        .status(502)
+        .json({ error: 'メールを送れませんでした。時間をおいてもう一度お試しください' });
+    }
+  },
+
+  /** 新規登録の途中: 確認コードを確かめる */
+  signupEmailVerify(req: Request, res: Response) {
+    try {
+      const { token, email } = signupService.verifyEmailCode(
+        req.cookies?.[SIGNUP_CODE_COOKIE],
+        String(req.body?.code ?? ''),
+      );
+      res.clearCookie(SIGNUP_CODE_COOKIE, { path: SIGNUP_COOKIE_PATH });
+      setSignupCookie(res, SIGNUP_EMAIL_COOKIE, token, SIGNUP_PROOF_TTL_MS);
+      res.json({ verified: true, email });
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  },
+
+  /** 新規登録の途中: パスキーを作り始める（ユーザー ID が空いているかもここで見る） */
+  async signupPasskeyOptions(req: Request, res: Response, next: NextFunction) {
+    if (!passkeyService.isEnabled()) {
+      res.status(404).json({ error: 'Not found' });
+      return;
+    }
+    const username = String(req.body?.username ?? '')
+      .trim()
+      .toLowerCase();
+    if (!isValidLoginId(username)) {
+      res.status(400).json({ error: 'ユーザーIDの形式が正しくありません' });
+      return;
+    }
+    if (userRepository.findByUsername(username)) {
+      res.status(400).json({ error: 'このユーザーIDは既に使われています' });
+      return;
+    }
+    try {
+      const { options, challengeId, handle } = await passkeyService.signupOptions(
+        username,
+        String(req.body?.display_name ?? '').trim(),
+      );
+      setSignupCookie(
+        res,
+        SIGNUP_PASSKEY_CHALLENGE_COOKIE,
+        signupService.passkeyChallengeToken(challengeId, handle, username),
+        SIGNUP_CHALLENGE_TTL_MS,
+      );
+      res.json(options);
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  /** 新規登録の途中: 作ったパスキーを確かめ、アカウントを作るまで持たせる */
+  async signupPasskeyVerify(req: Request, res: Response) {
+    if (!passkeyService.isEnabled()) {
+      res.status(404).json({ error: 'Not found' });
+      return;
+    }
+    const pending = signupService.readPasskeyChallenge(
+      req.cookies?.[SIGNUP_PASSKEY_CHALLENGE_COOKIE],
+    );
+    res.clearCookie(SIGNUP_PASSKEY_CHALLENGE_COOKIE, { path: SIGNUP_COOKIE_PATH });
+    if (!pending) {
+      res
+        .status(400)
+        .json({ error: 'パスキーの作成の有効期限が切れました。もう一度お試しください' });
+      return;
+    }
+    try {
+      const passkey = await passkeyService.verifySignup(pending.cid, req.body?.response, {
+        username: pending.username,
+        handle: pending.handle,
+      });
+      setSignupCookie(
+        res,
+        SIGNUP_PASSKEY_COOKIE,
+        signupService.passkeyToken(passkey),
+        SIGNUP_PROOF_TTL_MS,
+      );
+      res.json({ created: true, username: pending.username });
+    } catch (err) {
+      if (err instanceof PasskeyError) {
+        res.status(400).json({ error: err.message });
+        return;
+      }
+      logger.warn('Signup passkey verification failed', { error: (err as Error).message });
+      res.status(400).json({ error: 'パスキーを確認できませんでした' });
     }
   },
 
@@ -274,6 +436,15 @@ export const authController = {
     } catch (err) {
       next(err);
     }
+  },
+
+  /** ログイン画面が出す入口（Authentik・パスキー・メール）をまとめて返す。1 往復で画面を組めるように */
+  loginConfig(_req: Request, res: Response) {
+    res.json({
+      oidc: oidcService.isEnabled(),
+      passkey: passkeyService.isEnabled(),
+      email: emailService.isEnabled(),
+    });
   },
 
   /** ログイン画面が「Authentik でログイン」ボタンを出すかどうか */
@@ -317,6 +488,12 @@ export const authController = {
       logger.error('OIDC link start failed', { error: (err as Error).message });
       next(err);
     }
+  },
+
+  /** パスワードを外す（パスキー・Authentik だけで入るようにする） */
+  removePassword(req: Request, res: Response) {
+    authService.removePassword(req.user!.id, requestContext(req));
+    res.json({ hasPassword: false });
   },
 
   oidcUnlink(req: Request, res: Response) {
@@ -517,6 +694,7 @@ export const authController = {
   passkeyDelete(req: Request, res: Response) {
     const id = String(req.params.id);
     if (passkeyService.list(req.user!.id).some((p) => p.id === id)) {
+      mfaService.assertKeepsLoginMethod(req.user!.id, 'passkey');
       mfaService.assertKeepsSecondFactor(req.user!.id, 'passkey');
     }
     const removed = passkeyService.remove(req.user!.id, String(req.params.id));
@@ -764,7 +942,11 @@ export const authController = {
         res.status(401).json({ error: message });
         return;
       }
-      const result = await authService.completeMfaPasskeyLogin(user, requestContext(req, res));
+      const result = await authService.completeMfaPasskeyLogin(
+        user,
+        requestContext(req, res),
+        req.body?.remember === true,
+      );
       res.clearCookie(MFA_PENDING_COOKIE, { path: MFA_PENDING_PATH });
       setAuthCookies(res, result.token, result.refreshToken);
       res.json({ user: withSetup(result.user) });
@@ -822,13 +1004,15 @@ export const authController = {
   /** 二段階目の画面を開き直したとき（Authentik から戻ってきた等）に、使える手段を返す */
   loginPending(req: Request, res: Response, next: NextFunction) {
     try {
-      const uid = authService.pendingUserId(req.cookies?.[MFA_PENDING_COOKIE]);
+      const pending = req.cookies?.[MFA_PENDING_COOKIE];
+      const uid = authService.pendingUserId(pending);
       const m = authService.pendingMethods(uid);
       const methods = [
         m.totp && 'totp',
         m.passkey && passkeyService.isEnabled() && 'passkey',
       ].filter(Boolean) as string[];
-      res.json({ methods });
+      const exp = (jwt.decode(pending) as { exp?: number } | null)?.exp;
+      res.json({ methods, expiresAt: exp ? exp * 1000 : Date.now() + MFA_PENDING_MS });
     } catch (err) {
       next(err);
     }

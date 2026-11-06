@@ -18,7 +18,7 @@ export interface WebauthnCredentialRow {
   last_used_at: string | null;
 }
 
-export type WebauthnPurpose = 'register' | 'login' | 'reauth';
+export type WebauthnPurpose = 'register' | 'login' | 'reauth' | 'signup';
 
 export interface WebauthnChallengeRow {
   id: string;

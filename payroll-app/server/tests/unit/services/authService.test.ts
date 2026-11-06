@@ -73,6 +73,8 @@ const {
 
 vi.mock('../../../src/repositories/userRepository.js', () => ({
   userRepository: mockUserRepository,
+  NO_PASSWORD: '',
+  hasPassword: (user: { password_hash: string }) => user.password_hash !== '',
 }));
 
 vi.mock('../../../src/repositories/refreshTokenRepository.js', () => ({
@@ -619,7 +621,9 @@ describe('authService', () => {
       const result = authService.refresh('revoked_token');
 
       expect(result).toBeNull();
-      expect(mockRefreshTokenRepository.revokeAllForUser).toHaveBeenCalledWith(1);
+      expect(mockRefreshTokenRepository.revokeAllForUser).toHaveBeenCalledWith(1, undefined);
+      expect(mockSessionRepository.revokeAllForUser).toHaveBeenCalledWith(1, undefined);
+      expect(mockSessionRepository.clearTrustedDevices).toHaveBeenCalledWith(1);
     });
 
     it('should return null when token is expired', () => {
@@ -756,7 +760,7 @@ describe('authService', () => {
     it('should revoke all tokens for the user', () => {
       authService.revokeAllUserTokens(42);
 
-      expect(mockRefreshTokenRepository.revokeAllForUser).toHaveBeenCalledWith(42);
+      expect(mockRefreshTokenRepository.revokeAllForUser).toHaveBeenCalledWith(42, undefined);
     });
   });
 

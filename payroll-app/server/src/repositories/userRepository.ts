@@ -41,6 +41,7 @@ export interface UserRow {
   created_at: string;
   oidc_sub: string | null;
   oidc_mfa_at: string | null;
+  webauthn_handle: string | null;
   email: string | null;
   totp_secret: string | null;
   totp_enabled_at: string | null;
@@ -56,6 +57,13 @@ export interface UserPublic {
   setup_deadline: string | null;
   role: 'user' | 'admin';
   created_at: string;
+}
+
+/** パスワード無しのアカウント（パスキー・Authentik だけで入る）は password_hash を空文字にする */
+export const NO_PASSWORD = '';
+
+export function hasPassword(user: Pick<UserRow, 'password_hash'>): boolean {
+  return user.password_hash !== NO_PASSWORD;
 }
 
 export const userRepository = {
@@ -82,6 +90,10 @@ export const userRepository = {
         .where(sql`lower(${users.username}) = ${email.trim().toLowerCase()}`)
         .get() !== undefined
     );
+  },
+
+  setWebauthnHandle(id: number, handle: string): void {
+    db.update(users).set({ webauthn_handle: handle }).where(eq(users.id, id)).run();
   },
 
   setEmail(id: number, email: string | null): void {

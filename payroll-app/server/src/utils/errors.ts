@@ -30,6 +30,8 @@ export const ErrorCodes = {
   AUTH_MFA_REQUIRED: 1006,
   AUTH_REAUTH_REQUIRED: 1007,
   AUTH_SETUP_REQUIRED: 1008,
+  // パスワードのあとの目印（mfa_pending）の期限切れ。ログイン画面は最初の入力に戻す
+  AUTH_MFA_PENDING_EXPIRED: 1009,
 
   // Authorization errors (2xxx)
   FORBIDDEN: 2001,

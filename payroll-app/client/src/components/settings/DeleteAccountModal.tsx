@@ -6,17 +6,24 @@ interface Props {
   isSubmitting: boolean;
   onClose: () => void;
   onConfirm: (password: string) => Promise<void> | void;
+  /** false: パスワード無しのアカウント。パスワードの代わりに、送ったあとの本人確認で確かめる */
+  requirePassword?: boolean;
 }
 
 // Caller is expected to mount/unmount this modal so local state resets between opens.
-export default function DeleteAccountModal({ isSubmitting, onClose, onConfirm }: Props) {
+export default function DeleteAccountModal({
+  isSubmitting,
+  onClose,
+  onConfirm,
+  requirePassword = true,
+}: Props) {
   const { modalRef } = useModalAccessibility({ isOpen: true, onClose });
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!password || isSubmitting) return;
+    if ((requirePassword && !password) || isSubmitting) return;
     await onConfirm(password);
   };
 
@@ -44,30 +51,39 @@ export default function DeleteAccountModal({ isSubmitting, onClose, onConfirm }:
             <p className="text-gray-600 leading-relaxed text-sm mb-4">
               本当にアカウントを削除しますか？この操作は取り消せません。
               <br />
-              続行するには、現在のパスワードを入力してください。
+              {requirePassword
+                ? '続行するには、現在のパスワードを入力してください。'
+                : '続行すると、パスキーなどでの本人確認を求めます。'}
             </p>
-            <label className="block text-xs font-bold text-gray-500 mb-1" htmlFor="delete-password">
-              パスワード
-            </label>
-            <div className="relative">
-              <input
-                id="delete-password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full p-2 pr-10 border rounded-lg text-sm font-bold focus:outline-none focus:ring-2 focus:ring-red-500"
-                required
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((v) => !v)}
-                className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500 hover:text-gray-700"
-                tabIndex={-1}
-              >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
-            </div>
+            {requirePassword && (
+              <>
+                <label
+                  className="block text-xs font-bold text-gray-500 mb-1"
+                  htmlFor="delete-password"
+                >
+                  パスワード
+                </label>
+                <div className="relative">
+                  <input
+                    id="delete-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full p-2 pr-10 border rounded-lg text-sm font-bold focus:outline-none focus:ring-2 focus:ring-red-500"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500 hover:text-gray-700"
+                    tabIndex={-1}
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+              </>
+            )}
           </div>
           <div className="bg-gray-50 px-6 py-4 flex justify-end gap-3 border-t">
             <button
@@ -80,7 +96,7 @@ export default function DeleteAccountModal({ isSubmitting, onClose, onConfirm }:
             </button>
             <button
               type="submit"
-              disabled={!password || isSubmitting}
+              disabled={(requirePassword && !password) || isSubmitting}
               className="px-4 py-2 text-white font-bold bg-red-500 hover:bg-red-600 rounded-lg shadow-sm transition-colors text-sm disabled:opacity-50"
             >
               {isSubmitting ? '削除中...' : '削除する'}

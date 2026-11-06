@@ -5,6 +5,7 @@ import { startRegistration } from '@simplewebauthn/browser';
 import { authApi } from '../../api/auth';
 import { useConfirm } from '../../hooks/useConfirm';
 import { formatApiError } from '../../utils/apiError';
+import { useAuth } from '../../contexts/AuthContext';
 
 type Passkey = Awaited<ReturnType<typeof authApi.passkeyList>>['passkeys'][number];
 
@@ -16,6 +17,8 @@ const formatDate = (iso: string | null) =>
  * パスワードなしで入れる。サーバ側で無効、またはブラウザが非対応なら何も表示しない。
  */
 export default function PasskeySettings() {
+  // パスワード無しの人には「パスワードでのログインも使える」と書かない
+  const hasPassword = useAuth().user?.hasPassword !== false;
   const confirm = useConfirm();
   const [enabled, setEnabled] = useState(false);
   const [passkeys, setPasskeys] = useState<Passkey[]>([]);
@@ -98,7 +101,7 @@ export default function PasskeySettings() {
       <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100 space-y-4">
         <p className="text-sm text-gray-600">
           パスキーを登録すると、ログイン画面の「パスキーでログイン」から、指紋・顔認証・端末の PIN
-          だけで入れるようになります。パスワードでのログインもそのまま使えます。
+          だけで入れるようになります。{hasPassword && 'パスワードでのログインもそのまま使えます。'}
         </p>
 
         {passkeys.length > 0 && (

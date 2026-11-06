@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import type { Request, Response, NextFunction } from 'express';
 import logger from '../utils/logger.js';
-import { userRepository } from '../repositories/userRepository.js';
+import { userRepository, hasPassword } from '../repositories/userRepository.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import { mfaService } from '../services/mfaService.js';
 import { AuthorizationError, ErrorCodes } from '../utils/errors.js';
@@ -127,7 +127,7 @@ export function requireRecentAuth(req: Request, res: Response, next: NextFunctio
     return;
   }
   res.status(403).json({
-    error: '続けるには、もう一度パスワードを入力してください',
+    error: '続けるには、もう一度本人確認をしてください',
     errorCode: ErrorCodes.AUTH_REAUTH_REQUIRED,
     reauth: true,
   });
@@ -135,10 +135,14 @@ export function requireRecentAuth(req: Request, res: Response, next: NextFunctio
 
 /**
  * 他人のアカウントへの操作（管理者による削除・パスワード変更）の前に、直近の本人確認を求める。
- * 自分のアカウントへの操作は、それぞれ今のパスワードを求めているので通す。:id を持つルートで使う
+ * 自分のアカウントへの操作は、それぞれ今のパスワードを求めているので通す。
+ * ただしパスワード無しの人は今のパスワードで確かめられないので、自分の操作でも直近の本人確認を求める。
+ * :id を持つルートで使う
  */
 export function requireRecentAuthForOthers(req: Request, res: Response, next: NextFunction): void {
-  if (Number(req.params.id) === req.user?.id) {
+  const self = Number(req.params.id) === req.user?.id;
+  const selfUser = self ? userRepository.findById(req.user!.id) : undefined;
+  if (self && selfUser && hasPassword(selfUser)) {
     next();
     return;
   }

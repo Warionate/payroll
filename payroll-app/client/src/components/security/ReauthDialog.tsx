@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff, Fingerprint, KeyRound, ShieldCheck } from 'lucide-react';
 import { startAuthentication } from '@simplewebauthn/browser';
+import { useAuth } from '../../contexts/AuthContext';
 import { authApi } from '../../api/auth';
 import { setReauthHandler } from '../../api/client';
 import { formatApiError } from '../../utils/apiError';
@@ -48,6 +49,8 @@ function ReauthForm({ onDone }: { onDone: (ok: boolean) => void }) {
   // Authentik と連携していれば、Authentik にログインし直して確認することもできる
   const [hasOidc, setHasOidc] = useState(false);
   const [waitingOidc, setWaitingOidc] = useState(false);
+  // パスワード無しの人には、パスワードの欄を出さない
+  const hasPassword = useAuth().user?.hasPassword !== false;
 
   useEffect(() => {
     authApi
@@ -193,36 +196,45 @@ function ReauthForm({ onDone }: { onDone: (ok: boolean) => void }) {
                   <Fingerprint size={18} />
                   パスキーで確認
                 </button>
-                <div className="flex items-center gap-3 text-xs text-gray-400 mb-3">
-                  <span className="flex-1 border-t" />
-                  またはパスワード
-                  <span className="flex-1 border-t" />
+                {hasPassword && (
+                  <div className="flex items-center gap-3 text-xs text-gray-400 mb-3">
+                    <span className="flex-1 border-t" />
+                    またはパスワード
+                    <span className="flex-1 border-t" />
+                  </div>
+                )}
+              </>
+            )}
+            {hasPassword && (
+              <>
+                <label
+                  className="block text-xs font-bold text-gray-500 mb-1"
+                  htmlFor="reauth-password"
+                >
+                  パスワード
+                </label>
+                <div className="relative">
+                  <input
+                    id="reauth-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full p-2 pr-10 border rounded-lg text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required={!hasPasskey}
+                    autoFocus={!hasPasskey}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500 hover:text-gray-700"
+                    tabIndex={-1}
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
                 </div>
               </>
             )}
-            <label className="block text-xs font-bold text-gray-500 mb-1" htmlFor="reauth-password">
-              パスワード
-            </label>
-            <div className="relative">
-              <input
-                id="reauth-password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full p-2 pr-10 border rounded-lg text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500"
-                required={!hasPasskey}
-                autoFocus={!hasPasskey}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((v) => !v)}
-                className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500 hover:text-gray-700"
-                tabIndex={-1}
-              >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
-            </div>
             {error && <p className="text-red-600 text-sm mt-2">{error}</p>}
           </div>
           <div className="bg-gray-50 px-6 py-4 flex justify-end gap-3 border-t">
@@ -234,13 +246,15 @@ function ReauthForm({ onDone }: { onDone: (ok: boolean) => void }) {
             >
               キャンセル
             </button>
-            <button
-              type="submit"
-              disabled={!password || busy}
-              className="px-4 py-2 text-white font-bold bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm transition-colors text-sm disabled:opacity-50"
-            >
-              {busy ? '確認中...' : '確認する'}
-            </button>
+            {hasPassword && (
+              <button
+                type="submit"
+                disabled={!password || busy}
+                className="px-4 py-2 text-white font-bold bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm transition-colors text-sm disabled:opacity-50"
+              >
+                {busy ? '確認中...' : '確認する'}
+              </button>
+            )}
           </div>
         </form>
       </div>

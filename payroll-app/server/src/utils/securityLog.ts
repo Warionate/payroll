@@ -16,6 +16,7 @@ export type SecurityEventType =
   | 'reauth_failed'
   | 'session_revoked'
   | 'password_changed'
+  | 'password_removed'
   | 'password_reset'
   | 'passkey_added'
   | 'passkey_removed'

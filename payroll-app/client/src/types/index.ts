@@ -61,28 +61,43 @@ export interface AuthContextType {
     mfaRequired?: boolean;
     /** 二段階目に使える手段（totp・passkey・oidc） */
     methods?: ('totp' | 'passkey' | 'oidc')[];
+    /** 二段階目の期限（ミリ秒の時刻） */
+    expiresAt?: number;
   }>;
-  /** ログインの二段階目をパスキーで。取り消されたときは cancelled: true */
-  loginSecondPasskey: () => Promise<{ success: boolean; error?: string; cancelled?: boolean }>;
-  /** ログインの二段階目（認証アプリのコード・回復コード） */
-  loginTotp: (code: string, remember?: boolean) => Promise<{ success: boolean; error?: string }>;
+  /**
+   * ログインの二段階目をパスキーで。取り消されたときは cancelled: true。
+   * 二段階目の期限が切れていたときは expired: true（最初の入力からやり直す）
+   */
+  loginSecondPasskey: (
+    remember?: boolean,
+  ) => Promise<{ success: boolean; error?: string; cancelled?: boolean; expired?: boolean }>;
+  /** ログインの二段階目（認証アプリのコード・回復コード）。期限切れは expired: true */
+  loginTotp: (
+    code: string,
+    remember?: boolean,
+  ) => Promise<{ success: boolean; error?: string; expired?: boolean }>;
   /** /me を取り直す（最初の設定を進めたあとなど） */
   refreshUser: () => Promise<void>;
-  /** パスキーでログインする（ユーザー名は不要）。取り消されたときは cancelled: true */
-  loginWithPasskey: () => Promise<{ success: boolean; error?: string; cancelled?: boolean }>;
+  /**
+   * パスキーでログインする（ユーザー名は不要）。取り消されたときは cancelled: true。
+   * autofill: true は ID 欄の入力候補にパスキーを出す待ち受け（conditional UI）
+   */
+  loginWithPasskey: (opts?: {
+    autofill?: boolean;
+  }) => Promise<{ success: boolean; error?: string; cancelled?: boolean }>;
   logout: () => Promise<void>;
   register: (
     username: string,
-    password: string,
+    /** 省くとパスワード無しのアカウント（続けてパスキーを作る） */
+    password: string | undefined,
     rates: RateInput,
     email?: string,
     displayName?: string,
+    passkeyName?: string,
   ) => Promise<{
     success: boolean;
     error?: string;
     details?: string;
-    /** 確認メールを送れたか（メール機能が無効・未入力なら false） */
-    emailVerificationSent?: boolean;
   }>;
   updateUser: (updates: Partial<User>) => void;
 }

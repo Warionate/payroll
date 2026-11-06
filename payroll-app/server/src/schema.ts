@@ -27,6 +27,9 @@ export const users = sqliteTable(
     // 最後に Authentik で二段階（ID トークンの amr に mfa・user・sc）を済ませてログインした時刻。
     // これがあるときだけ、Authentik 連携を二段階の手段として数える（Authentik の二段階は任意のため）
     oidc_mfa_at: text('oidc_mfa_at'),
+    // パスキーに入れる利用者 ID（user handle）。新規登録の途中でパスキーを作る人は、利用者番号が
+    // まだ無いので乱数で決めてここに残す。空の人は利用者番号から作る（passkeyService.userHandle）
+    webauthn_handle: text('webauthn_handle'),
     // 確認済みのメールアドレス（小文字）。確認前のアドレスはここに入れず email_tokens に持つ。
     // パスワード再設定とログインに使う。Authentik との突き合わせには使わない
     email: text('email').unique(),

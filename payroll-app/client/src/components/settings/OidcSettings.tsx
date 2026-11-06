@@ -4,6 +4,7 @@ import { toast } from 'react-hot-toast';
 import { authApi } from '../../api/auth';
 import { useConfirm } from '../../hooks/useConfirm';
 import { formatApiError } from '../../utils/apiError';
+import { useAuth } from '../../contexts/AuthContext';
 
 // Authentik から戻ってきたときの結果（サーバが /settings/security?oidc=... で返す）
 const RESULT_MESSAGES: Record<string, { ok: boolean; text: string }> = {
@@ -17,6 +18,8 @@ const RESULT_MESSAGES: Record<string, { ok: boolean; text: string }> = {
  * サーバ側で OIDC が設定されていなければ何も表示しない。
  */
 export default function OidcSettings() {
+  // パスワード無しの人には「パスワードでのログインも使える」と書かない
+  const hasPassword = useAuth().user?.hasPassword !== false;
   const confirm = useConfirm();
   const [status, setStatus] = useState<{ enabled: boolean; linked: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -86,7 +89,8 @@ export default function OidcSettings() {
       <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100 space-y-3">
         <p className="text-sm text-gray-600">
           このアカウントに Authentik（シングルサインオン）を紐づけると、ログイン画面の「Authentik
-          でログイン」から入れるようになります。ユーザー名とパスワードでのログインもそのまま使えます。
+          でログイン」から入れるようになります。
+          {hasPassword && 'ユーザー名とパスワードでのログインもそのまま使えます。'}
         </p>
         <div className="flex items-center justify-between gap-3">
           <span

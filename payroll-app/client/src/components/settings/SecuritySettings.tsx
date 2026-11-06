@@ -27,6 +27,7 @@ const EVENT_LABELS: Record<string, string> = {
   reauth_failed: '本人確認の失敗',
   session_revoked: '端末をログアウト',
   password_changed: 'パスワード変更',
+  password_removed: 'パスワードを外した',
   password_reset: 'パスワード再設定',
   passkey_added: 'パスキー追加',
   passkey_removed: 'パスキー削除',
@@ -42,8 +43,8 @@ const EVENT_LABELS: Record<string, string> = {
   password_only_blocked: 'パスワードだけのログインを拒否',
   login_id_changed: 'ユーザーID変更',
   mfa_reset: '管理者による二段階認証のリセット',
-  device_trusted: 'この端末でコードを求めない設定',
-  trusted_devices_cleared: 'コードを求めない端末の解除',
+  device_trusted: 'この端末で二段階目を求めない設定',
+  trusted_devices_cleared: '二段階目を求めない端末の解除',
 };
 
 // 注意を引きたい出来事（自分でやった覚えがなければ危ないもの）

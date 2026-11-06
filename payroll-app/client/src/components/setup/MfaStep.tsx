@@ -17,19 +17,10 @@ import { authApi } from '../../api/auth';
 import { formatApiError } from '../../utils/apiError';
 import SetupCard from './SetupCard';
 import { inputClass, primaryButton, secondaryButton } from './setupStyles';
+import { guessDeviceName } from '../../utils/deviceName';
+import { useAuth } from '../../contexts/AuthContext';
 
 type Choice = 'passkey' | 'totp' | null;
-
-/** 端末の種類から、パスキーの名前の初期値を作る（あとで設定画面から見分けやすいように） */
-function guessDeviceName(): string {
-  const ua = navigator.userAgent;
-  if (/iPhone/.test(ua)) return 'iPhone';
-  if (/iPad/.test(ua)) return 'iPad';
-  if (/Android/.test(ua)) return 'Android';
-  if (/Macintosh|Mac OS X/.test(ua)) return 'Mac';
-  if (/Windows/.test(ua)) return 'Windows';
-  return 'この端末';
-}
 
 const isMobile = () => /iPhone|iPad|Android/.test(navigator.userAgent);
 
@@ -41,6 +32,9 @@ export default function MfaStep({ onDone }: { onDone: () => void }) {
   const [choice, setChoice] = useState<Choice>(null);
   const [passkeyAvailable, setPasskeyAvailable] = useState(false);
   const [oidcAvailable, setOidcAvailable] = useState(false);
+  // パスワード無しの人には、ログインに使える手段（パスキー・Authentik）だけを出す。
+  // 認証アプリはパスワードのあとでしか使わないので、選ぶと締め出される
+  const hasPassword = useAuth().user?.hasPassword !== false;
 
   useEffect(() => {
     authApi
@@ -70,8 +64,12 @@ export default function MfaStep({ onDone }: { onDone: () => void }) {
   return (
     <SetupCard
       icon={<ShieldCheck size={24} />}
-      title="二段階認証を設定しましょう"
-      lead="パスワードに加えて、あなたの手元にあるもので本人確認をします。パスワードが漏れても、他人はログインできなくなります。"
+      title={hasPassword ? '二段階認証を設定しましょう' : 'ログインに使うパスキーを作りましょう'}
+      lead={
+        hasPassword
+          ? 'パスワードに加えて、あなたの手元にあるもので本人確認をします。パスワードが漏れても、他人はログインできなくなります。'
+          : 'このアカウントにはパスワードがありません。次からのログインに使うパスキーを、この端末で作ってください。'
+      }
     >
       <div className="space-y-3">
         {passkeyAvailable && (
@@ -83,12 +81,14 @@ export default function MfaStep({ onDone }: { onDone: () => void }) {
             onClick={() => setChoice('passkey')}
           />
         )}
-        <OptionCard
-          icon={<Smartphone size={22} />}
-          title="認証アプリ"
-          description="Google Authenticator などのアプリに表示される 6 桁のコードを、パスワードのあとに入力します。"
-          onClick={() => setChoice('totp')}
-        />
+        {hasPassword && (
+          <OptionCard
+            icon={<Smartphone size={22} />}
+            title="認証アプリ"
+            description="Google Authenticator などのアプリに表示される 6 桁のコードを、パスワードのあとに入力します。"
+            onClick={() => setChoice('totp')}
+          />
+        )}
         {oidcAvailable && (
           <OptionCard
             icon={<KeyRound size={22} />}

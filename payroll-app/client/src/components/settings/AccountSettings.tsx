@@ -6,7 +6,13 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useUserMutation } from '../../hooks/useUsers';
 import { toast } from 'react-hot-toast';
 import { formatApiError } from '../../utils/apiError';
-import { passwordFormSchema, displayNameSchema, COMMON_PASSWORDS } from '@payroll/shared';
+import {
+  passwordFormSchema,
+  newPasswordFormSchema,
+  displayNameSchema,
+  COMMON_PASSWORDS,
+} from '@payroll/shared';
+import { authApi } from '../../api/auth';
 import LoginIdForm from '../account/LoginIdForm';
 import DeleteAccountModal from './DeleteAccountModal';
 import type { AxiosError } from 'axios';
@@ -31,6 +37,12 @@ export default function AccountSettings({ part }: { part?: AccountPart } = {}) {
     resolver: zodResolver(passwordFormSchema),
     defaultValues: { currentPassword: '', password: '', confirmPassword: '' },
   });
+  // パスワード無しの人が設定するとき（今のパスワードは無い。送ったあとで本人確認を求められる）
+  const newPasswordForm = useForm({
+    resolver: zodResolver(newPasswordFormSchema),
+    defaultValues: { password: '', confirmPassword: '' },
+  });
+  const [removingPassword, setRemovingPassword] = useState(false);
 
   if (!user) return null;
 
@@ -45,22 +57,27 @@ export default function AccountSettings({ part }: { part?: AccountPart } = {}) {
     }
   };
 
+  const hasPassword = user.hasPassword !== false;
+
+  // Zod に書けない確認。問題があれば、そのメッセージを返す
+  const passwordProblem = (password: string) => {
+    if (password.toLowerCase().includes(user.username.toLowerCase())) {
+      return 'パスワードにユーザー名を含めることはできません';
+    }
+    if (COMMON_PASSWORDS.includes(password.toLowerCase())) {
+      return 'そのパスワードは使用できません（推測されやすいパスワードです）';
+    }
+    return null;
+  };
+
   const handleUpdatePassword = async (data: {
     currentPassword: string;
     password: string;
     confirmPassword: string;
   }) => {
-    // Additional validation that can't be in Zod
-    if (data.password.toLowerCase().includes(user.username.toLowerCase())) {
-      passwordForm.setError('password', {
-        message: 'パスワードにユーザー名を含めることはできません',
-      });
-      return;
-    }
-    if (COMMON_PASSWORDS.includes(data.password.toLowerCase())) {
-      passwordForm.setError('password', {
-        message: 'そのパスワードは使用できません（推測されやすいパスワードです）',
-      });
+    const problem = passwordProblem(data.password);
+    if (problem) {
+      passwordForm.setError('password', { message: problem });
       return;
     }
 
@@ -78,9 +95,45 @@ export default function AccountSettings({ part }: { part?: AccountPart } = {}) {
     }
   };
 
+  const handleSetPassword = async (data: { password: string; confirmPassword: string }) => {
+    const problem = passwordProblem(data.password);
+    if (problem) {
+      newPasswordForm.setError('password', { message: problem });
+      return;
+    }
+    try {
+      await updatePasswordMutation.mutateAsync({ id: user.id, password: data.password });
+      updateUser({ hasPassword: true });
+      toast.success('パスワードを設定しました');
+      newPasswordForm.reset();
+    } catch (error: unknown) {
+      toast.error(formatApiError(error, 'パスワードの設定に失敗しました'));
+    }
+  };
+
+  const handleRemovePassword = async () => {
+    if (
+      !window.confirm(
+        'パスワードを外して、パスキー（または Authentik）だけでログインするようにしますか？\n\nパスキーを全部失くしたときは、「パスワードを忘れた方」か管理者にパスワードを付け直してもらいます。',
+      )
+    ) {
+      return;
+    }
+    setRemovingPassword(true);
+    try {
+      await authApi.removePassword();
+      updateUser({ hasPassword: false });
+      toast.success('パスワードを外しました。次からはパスキーでログインしてください');
+    } catch (error: unknown) {
+      toast.error(formatApiError(error, 'パスワードを外せませんでした'));
+    } finally {
+      setRemovingPassword(false);
+    }
+  };
+
   const handleDeleteAccount = async (password: string) => {
     try {
-      await deleteMutation.mutateAsync({ id: user.id, password });
+      await deleteMutation.mutateAsync({ id: user.id, password: password || undefined });
       window.location.href = '/login';
     } catch (error) {
       console.error('Account deletion failed:', error);
@@ -137,7 +190,7 @@ export default function AccountSettings({ part }: { part?: AccountPart } = {}) {
         {!part && <hr className="border-gray-100" />}
 
         {/* パスワード変更 */}
-        {show('password') && (
+        {show('password') && hasPassword && (
           <form onSubmit={passwordForm.handleSubmit(handleUpdatePassword)} className="space-y-3">
             <h3 className="text-sm font-bold text-gray-700 flex items-center gap-2">
               <Lock size={16} /> パスワード変更
@@ -183,6 +236,64 @@ export default function AccountSettings({ part }: { part?: AccountPart } = {}) {
             >
               パスワードを変更
             </button>
+            <div className="pt-2 border-t border-gray-100">
+              <button
+                type="button"
+                onClick={() => void handleRemovePassword()}
+                disabled={removingPassword}
+                className="w-full py-2 text-sm font-bold text-gray-600 hover:text-gray-800 disabled:opacity-50"
+              >
+                パスワードを外す（パスキーだけでログイン）
+              </button>
+              <p className="text-[11px] text-gray-400 text-center">
+                パスキーか Authentik 連携があるときに使えます
+              </p>
+            </div>
+          </form>
+        )}
+
+        {/* パスワード無しの人: パスワードを設定する */}
+        {show('password') && !hasPassword && (
+          <form onSubmit={newPasswordForm.handleSubmit(handleSetPassword)} className="space-y-3">
+            <h3 className="text-sm font-bold text-gray-700 flex items-center gap-2">
+              <Lock size={16} /> パスワード
+            </h3>
+            <p className="text-sm text-gray-600">
+              パスワードは設定していません。パスキー（または Authentik）でログインしています。
+              パスキーが使えない端末からも入りたいときは、パスワードを設定できます。
+            </p>
+            <div>
+              <input
+                type="password"
+                placeholder="新しいパスワード"
+                autoComplete="new-password"
+                {...newPasswordForm.register('password')}
+                className="w-full p-2 border rounded mb-2"
+              />
+              {newPasswordForm.formState.errors.password && (
+                <p className="text-xs text-red-500 mb-2">
+                  {newPasswordForm.formState.errors.password.message}
+                </p>
+              )}
+              <input
+                type="password"
+                placeholder="パスワード確認"
+                autoComplete="new-password"
+                {...newPasswordForm.register('confirmPassword')}
+                className="w-full p-2 border rounded"
+              />
+              {newPasswordForm.formState.errors.confirmPassword && (
+                <p className="text-xs text-red-500 mt-1">
+                  {newPasswordForm.formState.errors.confirmPassword.message}
+                </p>
+              )}
+            </div>
+            <button
+              type="submit"
+              className="w-full bg-gray-800 text-white py-2 rounded-lg font-bold text-sm hover:bg-gray-900"
+            >
+              パスワードを設定
+            </button>
           </form>
         )}
 
@@ -209,6 +320,7 @@ export default function AccountSettings({ part }: { part?: AccountPart } = {}) {
           isSubmitting={deleteMutation.isPending}
           onClose={() => setShowDeleteModal(false)}
           onConfirm={handleDeleteAccount}
+          requirePassword={hasPassword}
         />
       )}
     </section>

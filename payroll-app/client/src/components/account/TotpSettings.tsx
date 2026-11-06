@@ -3,6 +3,7 @@ import { KeyRound, Copy } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import QRCode from 'qrcode';
 import { authApi } from '../../api/auth';
+import { useAuth } from '../../contexts/AuthContext';
 import { useConfirm } from '../../hooks/useConfirm';
 import { formatApiError } from '../../utils/apiError';
 
@@ -22,6 +23,8 @@ export default function TotpSettings({ onChanged }: { onChanged?: () => void }) 
   const [code, setCode] = useState('');
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
+  // 認証アプリはパスワードのあとに入れるコード。パスワードの無い人には使い道が無いので登録させない
+  const hasPassword = useAuth().user?.hasPassword !== false;
 
   const reload = useCallback(() => {
     authApi
@@ -193,10 +196,11 @@ export default function TotpSettings({ onChanged }: { onChanged?: () => void }) 
         </div>
       ) : null}
 
-      {status.totp && status.trustedDevices > 0 && (
+      {/* パスキーで二段階目を通した端末も記憶できるので、認証アプリが無くても出す */}
+      {status.trustedDevices > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm bg-gray-50 rounded-lg p-3">
           <span className="text-gray-600">
-            コードを求めない端末: {status.trustedDevices} 台（最長 30 日）
+            二段階目を求めない端末: {status.trustedDevices} 台（最長 30 日）
           </span>
           <button
             type="button"
@@ -238,7 +242,7 @@ export default function TotpSettings({ onChanged }: { onChanged?: () => void }) 
             </button>
           </div>
         </form>
-      ) : (
+      ) : hasPassword ? (
         <button
           type="button"
           onClick={start}
@@ -247,6 +251,15 @@ export default function TotpSettings({ onChanged }: { onChanged?: () => void }) 
         >
           認証アプリを登録する
         </button>
+      ) : (
+        <p className="text-sm text-gray-500">
+          認証アプリは、パスワードのあとに入れるコードです。パスワードを設定していないので使えません（パスキーでログインしています）。
+        </p>
+      )}
+      {status.totp && !hasPassword && (
+        <p className="text-sm text-gray-500">
+          パスワードを外したので、認証アプリのコードはログインに使われていません。パスワードを設定し直すと、また使われます。
+        </p>
       )}
     </div>
   );

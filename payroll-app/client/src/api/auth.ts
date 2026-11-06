@@ -13,18 +13,29 @@ export const authApi = {
   login: (
     username: string,
     password: string,
-  ): Promise<{ user?: User; mfaRequired?: string; methods?: SecondFactorMethod[] }> =>
-    apiClient.post('/auth/login', { username, password }).then(getResponse),
+  ): Promise<{
+    user?: User;
+    mfaRequired?: string;
+    methods?: SecondFactorMethod[];
+    /** 二段階目の期限（ミリ秒の時刻） */
+    expiresAt?: number;
+  }> => apiClient.post('/auth/login', { username, password }).then(getResponse),
+
+  /** ログイン画面に出す入口（Authentik・パスキー・メール）をまとめて聞く */
+  loginConfig: (): Promise<LoginConfig> => apiClient.get('/auth/login/config').then(getResponse),
 
   /** ログインの二段階目をパスキーで（その人のパスキーだけが候補に出る） */
   loginPasskeyOptions: (): Promise<PublicKeyCredentialRequestOptionsJSON> =>
     apiClient.post('/auth/login/passkey/options').then(getResponse),
 
-  loginPasskeyVerify: (response: AuthenticationResponseJSON): Promise<{ user: User }> =>
-    apiClient.post('/auth/login/passkey/verify', { response }).then(getResponse),
+  loginPasskeyVerify: (
+    response: AuthenticationResponseJSON,
+    remember = false,
+  ): Promise<{ user: User }> =>
+    apiClient.post('/auth/login/passkey/verify', { response, remember }).then(getResponse),
 
   /** 二段階目の画面を開き直したときに、使える手段を聞く（Authentik から戻ってきた等） */
-  loginPending: (): Promise<{ methods: SecondFactorMethod[] }> =>
+  loginPending: (): Promise<{ methods: SecondFactorMethod[]; expiresAt: number }> =>
     apiClient.get('/auth/login/pending').then(getResponse),
 
   /** 大事な操作の前の本人確認を Authentik で（小さなウィンドウで開く URL） */
@@ -46,14 +57,44 @@ export const authApi = {
 
   register: (
     username: string,
-    password: string,
+    // 省くとパスワード無しのアカウント（登録の途中で signupPasskey* でパスキーを作っておく）
+    password: string | undefined,
     rates?: unknown,
     email?: string,
     displayName?: string,
+    passkeyName?: string,
   ) =>
     apiClient
-      .post('/auth/register', { username, password, rates, email, display_name: displayName })
+      .post('/auth/register', {
+        username,
+        password,
+        rates,
+        email,
+        display_name: displayName,
+        passkey_name: passkeyName,
+      })
       .then(getResponse),
+
+  /** 新規登録の途中: メールアドレスに確認コードを送る */
+  signupEmailStart: (email: string): Promise<{ sent: true; email: string }> =>
+    apiClient.post('/auth/register/email/start', { email }).then(getResponse),
+
+  /** 新規登録の途中: 確認コードを確かめる */
+  signupEmailVerify: (code: string): Promise<{ verified: true; email: string }> =>
+    apiClient.post('/auth/register/email/verify', { code }).then(getResponse),
+
+  /** 新規登録の途中: パスキーを作り始める（ユーザー ID が空いているかもここで見る） */
+  signupPasskeyOptions: (
+    username: string,
+    displayName: string,
+  ): Promise<PublicKeyCredentialCreationOptionsJSON> =>
+    apiClient
+      .post('/auth/register/passkey/options', { username, display_name: displayName })
+      .then(getResponse),
+
+  /** 新規登録の途中: 作ったパスキーを確かめる（保存はアカウントを作るとき） */
+  signupPasskeyVerify: (response: RegistrationResponseJSON): Promise<{ created: true }> =>
+    apiClient.post('/auth/register/passkey/verify', { response }).then(getResponse),
 
   logout: (config?: AxiosRequestConfig) => apiClient.post('/auth/logout', {}, config),
 
@@ -71,6 +112,10 @@ export const authApi = {
     apiClient.post('/auth/oidc/link').then(getResponse),
 
   oidcUnlink: () => apiClient.delete('/auth/oidc/link').then(getResponse),
+
+  /** パスワードを外す（パスキー・Authentik だけで入る） */
+  removePassword: (): Promise<{ hasPassword: false }> =>
+    apiClient.delete('/auth/password').then(getResponse),
 
   // --- パスキー ---
   passkeyConfig: (): Promise<{ enabled: boolean }> =>
@@ -161,6 +206,15 @@ export const authApi = {
 
 /** パスワードのあとの二段階目に使える手段 */
 export type SecondFactorMethod = 'totp' | 'passkey' | 'oidc';
+
+export interface LoginConfig {
+  oidc: boolean;
+  passkey: boolean;
+  email: boolean;
+}
+
+/** サーバの ErrorCodes.AUTH_MFA_PENDING_EXPIRED（二段階目の目印が期限切れ） */
+export const MFA_PENDING_EXPIRED = 1009;
 
 export interface LoginSession {
   id: string;

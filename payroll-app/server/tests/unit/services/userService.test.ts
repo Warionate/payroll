@@ -88,6 +88,8 @@ const { mockUserRepository, mockAuthService, mockAuthentikService } = vi.hoisted
 
 vi.mock('../../../src/repositories/userRepository.js', () => ({
   userRepository: mockUserRepository,
+  NO_PASSWORD: '',
+  hasPassword: (user: { password_hash: string }) => user.password_hash !== '',
 }));
 
 vi.mock('../../../src/services/authService.js', () => ({
@@ -314,7 +316,8 @@ describe('userService', () => {
       });
 
       expect(mockUserRepository.updatePassword).toHaveBeenCalledWith(2, expect.any(String));
-      expect(mockAuthService.revokeAllUserTokens).toHaveBeenCalledWith(2);
+      // 管理者が変えたときは、今のログインを残さず全部切る
+      expect(mockAuthService.revokeAllUserTokens).toHaveBeenCalledWith(2, undefined);
 
       // Verify the password was actually hashed
       const hash = mockUserRepository.updatePassword.mock.calls[0][1];

@@ -43,6 +43,24 @@ function userHandle(userId: number): Uint8Array<ArrayBuffer> {
   );
 }
 
+/** その人のパスキーに入れる利用者 ID。新規登録の途中で決めた乱数があればそれを使う */
+function handleFor(userId: number): Uint8Array<ArrayBuffer> {
+  const stored = userRepository.findById(userId)?.webauthn_handle;
+  return stored ? Uint8Array.from(Buffer.from(stored, 'base64url')) : userHandle(userId);
+}
+
+/** 新規登録の途中で作って確かめたパスキー。アカウントを作るときに保存する */
+export interface SignupPasskey {
+  username: string;
+  handle: string;
+  id: string;
+  publicKey: string;
+  counter: number;
+  transports: string | null;
+  deviceType: string;
+  backedUp: boolean;
+}
+
 export class PasskeyError extends Error {}
 
 export const passkeyService = {
@@ -60,7 +78,7 @@ export const passkeyService = {
     const options = await generateRegistrationOptions({
       rpName: s.rpName,
       rpID: s.rpID,
-      userID: userHandle(user.id),
+      userID: handleFor(user.id),
       userName: user.username,
       userDisplayName: userRepository.findById(user.id)?.display_name ?? user.username,
       attestationType: 'none',
@@ -119,6 +137,84 @@ export const passkeyService = {
       name: name.trim().slice(0, 50) || 'パスキー',
     });
     logger.info(`Passkey registered: user #${userId}`);
+  },
+
+  /**
+   * 新規登録の途中でパスキーを作り始める。利用者番号がまだ無いので、利用者 ID（user handle）は乱数で決める。
+   * 返り値の challengeId と handle は、呼び出し側が署名つきの Cookie でブラウザに持たせる
+   */
+  async signupOptions(username: string, displayName: string) {
+    const s = settings()!;
+    const handle = crypto.randomBytes(32).toString('base64url');
+    const options = await generateRegistrationOptions({
+      rpName: s.rpName,
+      rpID: s.rpID,
+      userID: Uint8Array.from(Buffer.from(handle, 'base64url')),
+      userName: username,
+      userDisplayName: displayName || username,
+      attestationType: 'none',
+      authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+    });
+    const challengeId = crypto.randomBytes(32).toString('base64url');
+    webauthnRepository.createChallenge({
+      id: challengeId,
+      challenge: options.challenge,
+      purpose: 'signup',
+      user_id: null,
+    });
+    return { options, challengeId, handle };
+  },
+
+  /** 新規登録の途中で作ったパスキーを確かめる。保存はアカウントを作るとき（saveSignupPasskey） */
+  async verifySignup(
+    challengeId: string | undefined,
+    response: RegistrationResponseJSON,
+    pending: { username: string; handle: string },
+  ): Promise<SignupPasskey> {
+    const s = settings()!;
+    const row = challengeId ? webauthnRepository.takeChallenge(challengeId) : undefined;
+    if (!row || row.purpose !== 'signup') {
+      throw new PasskeyError('パスキーの作成の有効期限が切れました。もう一度お試しください');
+    }
+    const verification = await verifyRegistrationResponse({
+      response,
+      expectedChallenge: row.challenge,
+      expectedOrigin: s.origin,
+      expectedRPID: s.rpID,
+      requireUserVerification: true,
+    });
+    if (!verification.verified || !verification.registrationInfo) {
+      throw new PasskeyError('パスキーを確認できませんでした');
+    }
+    const { credential, credentialDeviceType, credentialBackedUp } = verification.registrationInfo;
+    if (webauthnRepository.findCredential(credential.id)) {
+      throw new PasskeyError('このパスキーは既に登録されています');
+    }
+    return {
+      ...pending,
+      id: credential.id,
+      publicKey: Buffer.from(credential.publicKey).toString('base64url'),
+      counter: credential.counter,
+      transports: credential.transports ? JSON.stringify(credential.transports) : null,
+      deviceType: credentialDeviceType,
+      backedUp: credentialBackedUp,
+    };
+  },
+
+  /** 新規登録の途中で確かめたパスキーを、作ったアカウントに保存する */
+  saveSignupPasskey(userId: number, passkey: SignupPasskey, name: string): void {
+    userRepository.setWebauthnHandle(userId, passkey.handle);
+    webauthnRepository.createCredential({
+      id: passkey.id,
+      user_id: userId,
+      public_key: passkey.publicKey,
+      counter: passkey.counter,
+      transports: passkey.transports,
+      device_type: passkey.deviceType,
+      backed_up: passkey.backedUp ? 1 : 0,
+      name: name.trim().slice(0, 50) || 'パスキー',
+    });
+    logger.info(`Passkey registered at signup: user #${userId}`);
   },
 
   /**

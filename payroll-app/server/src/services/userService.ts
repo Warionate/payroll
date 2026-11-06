@@ -2,7 +2,7 @@
  * User Service - user management business logic
  */
 import logger from '../utils/logger.js';
-import { userRepository } from '../repositories/userRepository.js';
+import { userRepository, hasPassword } from '../repositories/userRepository.js';
 import { authService } from './authService.js';
 import {
   AppError,
@@ -51,6 +51,12 @@ export const userService = {
     }
     const user = userRepository.findById(userId);
     if (!user) throw new NotFoundError('ユーザー');
+    // パスワード無しの人は、手段を全部外すと二度と入れない。先にパスワードを設定してもらう
+    if (!hasPassword(user)) {
+      throw new ValidationError(
+        'パスワードの無いアカウントです。先にパスワードを設定してから、二段階認証をリセットしてください',
+      );
+    }
     if (user.role === 'admin' || user.username === 'admin') {
       throw new ValidationError(
         '管理者の二段階認証はリセットできません（リセットするとログインできなくなります）',
@@ -128,7 +134,8 @@ export const userService = {
       throw new AuthorizationError('メイン管理者ユーザーは削除できません');
     }
 
-    if (requestUser.id === userId) {
+    // パスワード無しの人は、ルートの直近の本人確認（requireRecentAuthForOthers）で代える
+    if (requestUser.id === userId && hasPassword(user)) {
       if (!password) {
         throw new ValidationError('パスワードを入力してください', { field: 'password' });
       }
@@ -217,6 +224,7 @@ export const userService = {
     password: string,
     requestUser: { id: number; username: string; role: string },
     currentPassword?: string,
+    currentSessionId?: string,
   ): Promise<void> {
     if (requestUser.role !== 'admin' && requestUser.id !== userId) {
       throw new AuthorizationError();
@@ -227,7 +235,8 @@ export const userService = {
       throw new NotFoundError('ユーザー');
     }
 
-    if (requestUser.id === userId) {
+    // パスワード無しの人が初めて設定するときは、ルートの直近の本人確認で代える
+    if (requestUser.id === userId && hasPassword(user)) {
       if (!currentPassword) {
         throw new ValidationError('現在のパスワードを入力してください', {
           field: 'currentPassword',
@@ -242,7 +251,11 @@ export const userService = {
     await authService.assertNotPwned(password);
     const hash = await hashPassword(password);
     userRepository.updatePassword(userId, hash);
-    authService.revokeAllUserTokens(userId);
+    // 自分で変えたときは今のログインを残す（ほかの端末はログアウトさせる）。管理者が変えたときは全部切る
+    authService.revokeAllUserTokens(
+      userId,
+      requestUser.id === userId ? currentSessionId : undefined,
+    );
     recordSecurityEvent(
       userId,
       'password_changed',

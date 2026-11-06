@@ -47,6 +47,7 @@ export {
   loginSchema,
   updatePasswordSchema,
   passwordFormSchema,
+  newPasswordFormSchema,
   usernameSchema,
   displayNameSchema,
   loginIdField,

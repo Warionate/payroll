@@ -204,5 +204,38 @@ describe('Account setup gate & TOTP login', () => {
   it('requires the pending cookie for the second step', async () => {
     const res = await request(app).post('/api/auth/login/totp').send({ code: '123456' });
     expect(res.status).toBe(401);
+    // 画面が「最初の入力に戻す」と判断できるよう、目印の期限切れは専用のコードで返す
+    expect(res.body.errorCode).toBe(1009);
+    const pending = await request(app).get('/api/auth/login/pending');
+    expect(pending.status).toBe(401);
+    expect(pending.body.errorCode).toBe(1009);
+  });
+
+  it('tells the login screen how long the second step stays valid', async () => {
+    const before = Date.now();
+    const step1 = await request(app)
+      .post('/api/auth/login')
+      .send({ username: `staff.${userId}`, password });
+    expect(step1.body.mfaRequired).toBe('totp');
+    expect(step1.body.expiresAt).toBeGreaterThanOrEqual(before + 4 * 60 * 1000);
+    expect(step1.body.expiresAt).toBeLessThanOrEqual(Date.now() + 5 * 60 * 1000);
+
+    const pending = await request(app)
+      .get('/api/auth/login/pending')
+      .set('Cookie', cookieHeader(step1));
+    expect(pending.status).toBe(200);
+    expect(pending.body.methods).toEqual(['totp']);
+    // 開き直しても期限は延びない（最初のパスワードから 5 分）
+    expect(Math.abs(pending.body.expiresAt - step1.body.expiresAt)).toBeLessThan(2000);
+  });
+
+  it('returns every login entry point in one request', async () => {
+    const res = await request(app).get('/api/auth/login/config');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      oidc: expect.any(Boolean),
+      passkey: expect.any(Boolean),
+      email: expect.any(Boolean),
+    });
   });
 });

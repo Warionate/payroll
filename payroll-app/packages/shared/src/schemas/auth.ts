@@ -34,6 +34,17 @@ export const passwordFormSchema = z
     path: ['confirmPassword'],
   });
 
+/** パスワード無しの人が、初めてパスワードを設定するとき（今のパスワードは無い） */
+export const newPasswordFormSchema = z
+  .object({
+    password: passwordSchema,
+    confirmPassword: z.string(),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'パスワードが一致しません',
+    path: ['confirmPassword'],
+  });
+
 // ── ユーザー ID と表示名 ─────────────────────────────────────────────
 // ユーザー ID はログインに使う。英小文字・数字・「.」「_」「-」だけにする（@ を含めないので
 // メールアドレスと取り違えない・見た目の似た文字でなりすませない）。画面に出す名前は表示名で別に持つ

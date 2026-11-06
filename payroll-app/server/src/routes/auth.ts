@@ -163,6 +163,7 @@ router.get('/me', authenticateToken, authController.me);
 router.get('/calendar_token', authenticateToken, authController.getCalendarToken);
 router.post('/calendar_token/reset', authenticateToken, authController.resetCalendarToken);
 
+router.get('/login/config', authController.loginConfig);
 router.get('/oidc/config', authController.oidcConfig);
 router.get('/oidc/status', authenticateToken, authController.oidcStatus);
 router.get('/oidc/login', oidcLimiter, authController.oidcLogin);
@@ -175,6 +176,8 @@ router.post(
   authController.oidcLinkStart,
 );
 router.delete('/oidc/link', authenticateToken, requireRecentAuth, authController.oidcUnlink);
+// パスワードを外す（パスキー・Authentik だけで入る）。設定し直すのは PUT /api/users/:id/password
+router.delete('/password', authenticateToken, requireRecentAuth, authController.removePassword);
 
 // パスキー。ログインの検証はパスワードと同じリミッター（失敗だけを数える）
 router.get('/passkey/config', authController.passkeyConfig);
@@ -203,6 +206,55 @@ const passwordResetValidation = z.object({
   token: z.string().min(1),
   password: passwordSchema,
 });
+
+// 新規登録の途中の確認。コードを送る入口は IP ごと（mailLimiter）とアドレスごとに絞り、
+// コードの照合は 6 桁なので、IP ごとと「コードを送ったアドレスごと」に失敗の回数を絞る
+const signupEmailKey = (req: Request) =>
+  `signup-email:${String(req.body?.email ?? '')
+    .trim()
+    .toLowerCase()}`;
+const signupCodeSendLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 3,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: createSqliteRateLimitStore('signup-code-send'),
+  keyGenerator: signupEmailKey,
+  message: { error: 'コードの送信が多すぎます。15分ほどしてからお試しください' },
+});
+const signupCodeVerifyLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: createSqliteRateLimitStore('signup-code-verify'),
+  skipSuccessfulRequests: true,
+  keyGenerator: (req: Request) => {
+    const token = req.cookies?.signup_code;
+    const email =
+      typeof token === 'string'
+        ? (jwt.decode(token) as { email?: string } | null)?.email
+        : undefined;
+    return `signup-code:${email ?? 'none'}`;
+  },
+  message: {
+    error: 'コードの入力に続けて失敗したため、15分間止めています。コードを送り直してください',
+  },
+});
+router.post(
+  '/register/email/start',
+  mailLimiter,
+  signupCodeSendLimiter,
+  authController.signupEmailStart,
+);
+router.post(
+  '/register/email/verify',
+  loginLimiter,
+  signupCodeVerifyLimiter,
+  authController.signupEmailVerify,
+);
+router.post('/register/passkey/options', refreshLimiter, authController.signupPasskeyOptions);
+router.post('/register/passkey/verify', refreshLimiter, authController.signupPasskeyVerify);
 
 router.get('/email/config', authController.emailConfig);
 router.get('/email', authenticateToken, authController.emailStatus);

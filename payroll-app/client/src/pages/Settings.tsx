@@ -34,10 +34,13 @@ import { useLegalModal } from '../hooks/useLegalModal';
 
 /** 二段階認証の画面（パスキー・認証アプリ・Authentik を1か所に） */
 function MfaSettings() {
+  const hasPassword = useAuth().user?.hasPassword !== false;
   return (
     <div className="space-y-8">
       <p className="text-sm text-gray-600">
-        パスワードに加えて、手元の端末で本人確認をします。どれか 1 つ以上が必要です。
+        {hasPassword
+          ? 'パスワードに加えて、手元の端末で本人確認をします。どれか 1 つ以上が必要です。'
+          : 'パスワードを設定していないので、パスキー（または Authentik）でログインします。最後のパスキーは削除できません。'}
       </p>
       <PasskeySettings />
       <section>
@@ -154,7 +157,7 @@ function buildGroups(hints: Record<string, string>): GroupDef[] {
           key: 'password',
           title: 'パスワード',
           icon: Lock,
-          hint: 'パスワードの変更',
+          hint: 'パスワードの変更・設定・外す',
           single: true,
           render: () => <AccountSettings part="password" />,
         },
