@@ -72,12 +72,12 @@ export default function PatternManagement({
   return (
     <section className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
       <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-gray-700">
-        <Calendar size={20} className="text-purple-600" />
+        <Calendar size={20} className="text-blue-600" />
         時間割パターン管理
       </h2>
       <p className="text-xs text-gray-500 mb-4">
         通常授業や講習期間などの時間割パターンを作成・編集します。
-        <span className="ml-1 text-purple-500 font-bold">授業80分 + 休憩10分</span>{' '}
+        <span className="ml-1 text-blue-500 font-bold">授業80分 + 休憩10分</span>{' '}
         を基本として一括登録できます。
       </p>
 
@@ -92,7 +92,7 @@ export default function PatternManagement({
         />
         <button
           type="submit"
-          className="bg-purple-600 text-white px-6 rounded-lg font-bold shadow hover:bg-purple-700 flex items-center gap-2 btn-interactive"
+          className="bg-blue-600 text-white px-6 rounded-lg font-bold shadow hover:bg-blue-700 flex items-center gap-2 btn-interactive"
         >
           <Plus size={18} /> 追加
         </button>
@@ -137,7 +137,7 @@ export default function PatternManagement({
                 <button
                   type="button"
                   onClick={() => toggleBulk(pattern.id)}
-                  className="w-full flex items-center justify-center gap-2 text-sm font-bold text-purple-600 bg-purple-50 hover:bg-purple-100 rounded-lg py-2 mb-3 transition-colors btn-interactive border border-purple-100"
+                  className="w-full flex items-center justify-center gap-2 text-sm font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg py-2 mb-3 transition-colors btn-interactive border border-blue-100"
                 >
                   <Zap size={14} />
                   一括追加
@@ -146,7 +146,7 @@ export default function PatternManagement({
 
                 {/* Bulk Add Panel */}
                 {expandedBulk[pattern.id] && (
-                  <div className="bg-gradient-to-br from-purple-50 to-indigo-50 p-4 rounded-lg border border-purple-100 mb-3">
+                  <div className="bg-blue-50 p-4 rounded-lg border border-blue-100 mb-3">
                     <BulkAddForm patternId={pattern.id} onCreateBulkSlots={onCreateBulkSlots} />
                   </div>
                 )}

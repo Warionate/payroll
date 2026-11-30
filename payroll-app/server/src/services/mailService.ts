@@ -56,7 +56,16 @@ export const mailService = {
 
   async send(to: string, subject: string, text: string): Promise<void> {
     const s = settings()!;
-    await getTransporter().sendMail({ from: s.from, to, subject, text });
+    // 送り主とサービスの所在を本文にも書く。確認コードだけの短い本文は素性が分からず、
+    // Gmail が迷惑メールに寄せやすい（2026-11-13 の外部チェックで SPAM 判定）
+    const footer = [
+      '',
+      '--',
+      'Payroll（塾講師向けの給与・シフト管理）',
+      s.appUrl,
+      'このメールは送信専用のアドレスから送っています。返信はできません。',
+    ].join('\n');
+    await getTransporter().sendMail({ from: s.from, to, subject, text: `${text}\n${footer}` });
     logger.info(`Mail sent: "${subject}"`);
   },
 };

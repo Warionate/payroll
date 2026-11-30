@@ -11,6 +11,7 @@ import {
   Smartphone,
 } from 'lucide-react';
 import QRCode from 'qrcode';
+import { passkeyErrorMessage, passkeyUnsupportedMessage } from '../../utils/passkeyError';
 import { startRegistration } from '@simplewebauthn/browser';
 import { toast } from 'react-hot-toast';
 import { authApi } from '../../api/auth';
@@ -157,6 +158,11 @@ function PasskeyFlow({ onBack, onDone }: { onBack: () => void; onDone: () => voi
   const [error, setError] = useState('');
 
   const register = async () => {
+    const unsupported = passkeyUnsupportedMessage();
+    if (unsupported) {
+      setError(unsupported);
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -165,10 +171,9 @@ function PasskeyFlow({ onBack, onDone }: { onBack: () => void; onDone: () => voi
       try {
         response = await startRegistration({ optionsJSON: options });
       } catch (err) {
-        const e = err as Error;
-        if (e.name === 'NotAllowedError') return; // 端末のダイアログを閉じた
-        if (e.name === 'InvalidStateError') {
-          setError('この端末のパスキーは既に登録されています');
+        const message = passkeyErrorMessage(err);
+        if (message) {
+          setError(message);
           return;
         }
         throw err;

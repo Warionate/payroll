@@ -85,12 +85,17 @@ export async function deleteUploadedFilesFromMessage(message: string): Promise<v
 export async function cleanupExpiredBroadcastFiles(database: Database.Database): Promise<void> {
   const query = `
         SELECT id, message FROM broadcasts 
-        WHERE (expires_at IS NOT NULL AND expires_at < datetime('now'))
-           OR deleted_at IS NOT NULL
+        WHERE files_cleaned_at IS NULL
+          AND ((expires_at IS NOT NULL AND expires_at < datetime('now'))
+               OR deleted_at IS NOT NULL)
     `;
 
   try {
     const rows = database.prepare(query).all() as Array<{ id: number; message: string }>;
+    const deleteAccess = database.prepare('DELETE FROM file_access WHERE filename = ?');
+    const markCleaned = database.prepare(
+      `UPDATE broadcasts SET files_cleaned_at = CURRENT_TIMESTAMP WHERE id = ?`,
+    );
 
     let fileCount = 0;
     for (const row of rows) {
@@ -104,6 +109,11 @@ export async function cleanupExpiredBroadcastFiles(database: Database.Database):
       const filenames = extractUploadPaths(plainMessage);
       fileCount += filenames.length;
       await deleteUploadedFilesFromMessage(plainMessage);
+      // ファイルを消してから印を付ける。途中で落ちても次回やり直せる
+      database.transaction(() => {
+        for (const filename of filenames) deleteAccess.run(filename);
+        markCleaned.run(row.id);
+      })();
     }
 
     if (fileCount > 0) {

@@ -66,27 +66,27 @@ export default function DashboardSalary({
 
       <div className="grid grid-cols-2 md:grid-cols-2 gap-3">
         {/* Confirmed Card */}
-        <div className="bg-gradient-to-br from-green-500 to-emerald-600 rounded-2xl p-4 text-white shadow-lg relative overflow-hidden">
-          <div className="absolute top-0 right-0 p-3 opacity-20">
-            <CheckCircle size={48} />
-          </div>
-          <p className="text-green-100 text-xs font-bold mb-1">確定給与</p>
-          <h3 className="text-2xl md:text-3xl font-bold">
+        <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
+          <p className="flex items-center gap-1.5 text-green-700 text-xs font-bold mb-1">
+            <CheckCircle size={14} />
+            確定給与
+          </p>
+          <h3 className="text-2xl md:text-3xl font-bold text-gray-900 tabular-nums">
             ¥{salaryData.confirmed.toLocaleString()}
           </h3>
-          <p className="text-[10px] text-green-100 mt-2 opacity-80">完了済みの授業・規定外</p>
+          <p className="text-[11px] text-gray-500 mt-2">完了済みの授業・規定外</p>
         </div>
 
         {/* Estimated Card */}
-        <div className="bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl p-4 text-white shadow-lg relative overflow-hidden">
-          <div className="absolute top-0 right-0 p-3 opacity-20">
-            <Wallet size={48} />
-          </div>
-          <p className="text-blue-100 text-xs font-bold mb-1">支給見込 (全予定)</p>
-          <h3 className="text-2xl md:text-3xl font-bold">
+        <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
+          <p className="flex items-center gap-1.5 text-blue-700 text-xs font-bold mb-1">
+            <Wallet size={14} />
+            支給見込 (全予定)
+          </p>
+          <h3 className="text-2xl md:text-3xl font-bold text-gray-900 tabular-nums">
             ¥{salaryData.estimated.toLocaleString()}
           </h3>
-          <p className="text-[10px] text-blue-100 mt-2 opacity-80">期間: {salaryData.periodText}</p>
+          <p className="text-[11px] text-gray-500 mt-2">期間: {salaryData.periodText}</p>
         </div>
       </div>
     </div>

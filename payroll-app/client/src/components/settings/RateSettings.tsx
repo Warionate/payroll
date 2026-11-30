@@ -6,6 +6,9 @@ import { toast } from 'react-hot-toast';
 import { DEFAULT_RATES, STUDENT_LABELS, STUDENT_FIELDS } from '../../utils/rateConstants';
 import type { Rate } from '../../types';
 
+/** 金額を 3 桁区切りで（API が文字列で返すことがあるので数値にしてから） */
+const yen = (v: number | string) => `¥${Number(v).toLocaleString('ja-JP')}`;
+
 interface NumberInputProps {
   label: string;
   value: number | string;
@@ -40,9 +43,9 @@ interface RateCardProps {
 }
 
 const RateCard = ({ rate, label }: RateCardProps) => (
-  <div className="bg-white/10 p-3 rounded-lg backdrop-blur-sm">
-    <p className="text-xs text-blue-100 mb-1">{label}</p>
-    <p className="text-xl font-bold">¥{rate.toLocaleString()}</p>
+  <div className="bg-gray-50 p-3 rounded-lg">
+    <p className="text-xs text-gray-500 mb-1">{label}</p>
+    <p className="text-xl font-bold text-gray-900 tabular-nums">{yen(rate)}</p>
   </div>
 );
 
@@ -52,9 +55,9 @@ interface RateRowProps {
 }
 
 const RateRow = ({ label, value }: RateRowProps) => (
-  <div className="flex justify-between text-sm border-b border-white/20 pb-1 last:border-b-0">
-    <span className="text-blue-100">{label}</span>
-    <span className="font-bold">¥{value.toLocaleString()}</span>
+  <div className="flex justify-between text-sm border-b border-gray-200 pb-1 last:border-b-0">
+    <span className="text-gray-500">{label}</span>
+    <span className="font-bold text-gray-900 tabular-nums">{yen(value)}</span>
   </div>
 );
 
@@ -144,18 +147,17 @@ export default function RateSettings() {
 
       {/* 現在適用中の単価カード */}
       {currentRate ? (
-        <div className="bg-gradient-to-br from-blue-500 to-blue-600 text-white p-6 rounded-2xl shadow-lg mb-8 relative overflow-hidden">
-          <div className="absolute top-0 right-0 p-4 opacity-10">
-            <DollarSign size={100} />
-          </div>
-          <div className="relative z-10">
+        <div className="bg-white border border-gray-200 p-6 rounded-xl shadow-sm mb-8">
+          <div>
             <div className="flex justify-between items-start mb-4">
               <div>
-                <h3 className="text-sm font-bold text-blue-100 mb-1">現在適用中の単価</h3>
-                <p className="text-2xl font-bold">{formatDate(currentRate.start_date)} 〜</p>
+                <h3 className="text-sm font-bold text-blue-700 mb-1">現在適用中の単価</h3>
+                <p className="text-2xl font-bold text-gray-900">
+                  {formatDate(currentRate.start_date)} 〜
+                </p>
               </div>
-              <span className="bg-white text-blue-600 text-xs font-bold px-3 py-1 rounded-full">
-                Active
+              <span className="bg-green-100 text-green-700 text-xs font-bold px-3 py-1 rounded-full">
+                適用中
               </span>
             </div>
 
@@ -169,7 +171,7 @@ export default function RateSettings() {
               ))}
             </div>
 
-            <div className="bg-white/10 p-3 rounded-lg backdrop-blur-sm space-y-2">
+            <div className="bg-gray-50 p-3 rounded-lg space-y-2">
               <RateRow label="規定外時給" value={currentRate.hourly_wage} />
               <RateRow label="日額手当" value={currentRate.allowance_day} />
               <RateRow label="授業間手当" value={currentRate.allowance_gap} />
@@ -309,12 +311,16 @@ export default function RateSettings() {
               <div className="grid grid-cols-4 gap-2 text-xs text-gray-500 pl-5">
                 {STUDENT_FIELDS.map((field, i) => (
                   <span key={field} className="bg-gray-50 px-2 py-1 rounded">
-                    {i + 1}名: ¥{(rate as unknown as Record<string, number>)[field]}
+                    {i + 1}名: {yen((rate as unknown as Record<string, number>)[field])}
                   </span>
                 ))}
-                <span className="bg-gray-50 px-2 py-1 rounded">時給: ¥{rate.hourly_wage}</span>
-                <span className="bg-gray-50 px-2 py-1 rounded">手当: ¥{rate.allowance_day}</span>
-                <span className="bg-gray-50 px-2 py-1 rounded">授業間: ¥{rate.allowance_gap}</span>
+                <span className="bg-gray-50 px-2 py-1 rounded">時給: {yen(rate.hourly_wage)}</span>
+                <span className="bg-gray-50 px-2 py-1 rounded">
+                  手当: {yen(rate.allowance_day)}
+                </span>
+                <span className="bg-gray-50 px-2 py-1 rounded">
+                  授業間: {yen(rate.allowance_gap)}
+                </span>
               </div>
             </div>
           );

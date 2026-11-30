@@ -499,6 +499,14 @@ if (process.env.NODE_ENV === 'production' && cluster.isPrimary) {
       res.sendFile(path.join(__dirname, '../../client/dist/sitemap.xml'));
     });
 
+    // RFC 9116。express.static はドットで始まるディレクトリを返さないので、明示して返す
+    app.get('/.well-known/security.txt', (_req: Request, res: Response) => {
+      res.type('text/plain; charset=utf-8');
+      res.sendFile(path.join(__dirname, '../../client/dist/.well-known/security.txt'), {
+        dotfiles: 'allow',
+      });
+    });
+
     app.use(
       express.static(path.join(__dirname, '../../client/dist'), {
         setHeaders: (res, filePath) => {

@@ -56,7 +56,7 @@ export default function PatternHeader({
           onChange={(e) => setEditName(e.target.value)}
           onKeyDown={handleKeyDown}
           autoFocus
-          className="flex-1 p-1.5 text-lg font-bold border-2 border-purple-300 rounded-lg focus:outline-none focus:border-purple-500"
+          className="flex-1 p-1.5 text-lg font-bold border-2 border-blue-300 rounded-lg focus:outline-none focus:border-blue-500"
           maxLength={50}
         />
         <button
@@ -89,7 +89,7 @@ export default function PatternHeader({
         {!isArchived && (
           <button
             onClick={startEdit}
-            className="text-gray-300 hover:text-purple-500 opacity-0 group-hover:opacity-100 transition-all btn-interactive p-1"
+            className="text-gray-300 hover:text-blue-500 opacity-0 group-hover:opacity-100 transition-all btn-interactive p-1"
             title="パターン名を編集"
             aria-label={`${pattern.name}の名前を編集`}
           >

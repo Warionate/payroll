@@ -1,4 +1,4 @@
-import { MessageSquare, FileText, FileDown, Bell, Code2, Mail } from 'lucide-react';
+import { MessageSquare, FileText, FileDown, Bell, Code2, Mail, Coins } from 'lucide-react';
 import HelpSection, { Path } from './HelpSection';
 
 /** お知らせ・給与履歴と明細・プッシュ通知・サポート・技術情報 */
@@ -47,7 +47,10 @@ export default function HelpAdvancedFeatures() {
           </div>
 
           <div className="bg-teal-50 p-4 rounded-md">
-            <h3 className="font-semibold text-teal-800 mb-2">💰 給与調整機能</h3>
+            <h3 className="flex items-center gap-1.5 font-semibold text-teal-800 mb-2">
+              <Coins size={16} />
+              給与調整機能
+            </h3>
             <p className="text-sm text-teal-700 mb-3">
               実際の振込金額と計算値に差がある場合や、ボーナスなどを記録できます。
             </p>
@@ -161,7 +164,7 @@ export default function HelpAdvancedFeatures() {
       <HelpSection
         id="support"
         icon={Mail}
-        iconClass="text-indigo-600"
+        iconClass="text-blue-600"
         title="サポート・お問い合わせ"
       >
         <p className="text-gray-600 mb-4">

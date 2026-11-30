@@ -82,7 +82,7 @@ export default function OidcSettings() {
   return (
     <section>
       <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
-        <KeyRound className="text-purple-600" />
+        <KeyRound className="text-blue-600" />
         Authentik 連携
       </h2>
 
@@ -112,7 +112,7 @@ export default function OidcSettings() {
               type="button"
               onClick={handleLink}
               disabled={busy}
-              className="bg-purple-600 text-white px-4 py-2 rounded-lg font-bold text-sm hover:bg-purple-700 disabled:opacity-50"
+              className="bg-blue-600 text-white px-4 py-2 rounded-lg font-bold text-sm hover:bg-blue-700 disabled:opacity-50"
             >
               Authentik と連携
             </button>

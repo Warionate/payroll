@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Fingerprint, Trash2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { passkeyErrorMessage, passkeyUnsupportedMessage } from '../../utils/passkeyError';
 import { startRegistration } from '@simplewebauthn/browser';
 import { authApi } from '../../api/auth';
 import { useConfirm } from '../../hooks/useConfirm';
@@ -46,6 +47,11 @@ export default function PasskeySettings() {
   if (!enabled) return null;
 
   const handleAdd = async () => {
+    const unsupported = passkeyUnsupportedMessage();
+    if (unsupported) {
+      toast.error(unsupported);
+      return;
+    }
     setBusy(true);
     try {
       const options = await authApi.passkeyRegisterOptions();
@@ -53,10 +59,9 @@ export default function PasskeySettings() {
       try {
         response = await startRegistration({ optionsJSON: options });
       } catch (error) {
-        const e = error as Error;
-        if (e.name === 'NotAllowedError') return; // ダイアログを閉じた
-        if (e.name === 'InvalidStateError') {
-          toast.error('この端末のパスキーは既に登録されています');
+        const message = passkeyErrorMessage(error);
+        if (message) {
+          toast.error(message);
           return;
         }
         throw error;
@@ -94,7 +99,7 @@ export default function PasskeySettings() {
   return (
     <section>
       <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
-        <Fingerprint className="text-purple-600" />
+        <Fingerprint className="text-blue-600" />
         パスキー
       </h2>
 
@@ -141,7 +146,7 @@ export default function PasskeySettings() {
             type="button"
             onClick={handleAdd}
             disabled={busy}
-            className="bg-purple-600 text-white px-4 rounded-lg font-bold text-sm hover:bg-purple-700 disabled:opacity-50"
+            className="bg-blue-600 text-white px-4 rounded-lg font-bold text-sm hover:bg-blue-700 disabled:opacity-50"
           >
             パスキーを追加
           </button>

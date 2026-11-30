@@ -17,17 +17,17 @@
 }
 
 @theme {
-  --color-primary-50: #eef2ff;
-  --color-primary-100: #e0e7ff;
-  --color-primary-200: #c7d2fe;
-  --color-primary-300: #a5b4fc;
-  --color-primary-400: #818cf8;
-  --color-primary-500: #6366f1;
-  --color-primary-600: #4f46e5;
-  --color-primary-700: #4338ca;
-  --color-primary-800: #3730a3;
-  --color-primary-900: #312e81;
-  --color-primary-950: #1e1b4b;
+  --color-primary-50: #eff6ff;
+  --color-primary-100: #dbeafe;
+  --color-primary-200: #bfdbfe;
+  --color-primary-300: #93c5fd;
+  --color-primary-400: #60a5fa;
+  --color-primary-500: #3b82f6;
+  --color-primary-600: #2563eb;
+  --color-primary-700: #1d4ed8;
+  --color-primary-800: #1e40af;
+  --color-primary-900: #1e3a8a;
+  --color-primary-950: #172554;
 }
 
 @utility pb-safe {
@@ -103,8 +103,10 @@
 }
 
 body {
-  font-family:
-    'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+  /* 欧文は欧文の書体で、和文は各ブラウザの既定のゴシック体（利用者が設定で選んだもの）で出す。
+     先頭の欧文書体は和文の字を持たないので、和文の字だけが最後の sans-serif に回る。
+     system-ui や -apple-system は和文も持つので使わない（和文がブラウザの既定にならない） */
+  font-family: 'Helvetica Neue', Helvetica, 'Segoe UI', Roboto, Arial, sans-serif;
   background-color: #f8fafc;
   /* Slate-50 for a cleaner look */
   color: #1e293b;
@@ -228,8 +230,8 @@ html {
   --color-indigo-50: #232a4d;
   --color-teal-50: #14302d;
   --color-slate-50: #1e293b;
-  --color-primary-50: #232a4d;
-  --color-primary-100: #2b2a55; /* ボトムナビのアクティブチップ等 */
+  --color-primary-50: #1c2a4a;
+  --color-primary-100: #1e3358; /* ボトムナビのアクティブチップ等 */
 
   /* react-hot-toast（main.tsx の toastOptions が参照） */
   --toast-bg: #1b2638;
@@ -414,10 +416,10 @@ html {
     color: var(--color-gray-800);
   }
   .dark :where(.text-primary-600) {
-    color: #a5b4fc;
+    color: #93c5fd;
   }
   .dark .hover\:text-primary-600:hover {
-    color: #a5b4fc;
+    color: #93c5fd;
   }
 }
 

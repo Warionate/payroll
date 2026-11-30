@@ -53,28 +53,28 @@ export default function DashboardAnnouncements({
 
       {/* --- Next Work Day Summary --- */}
       {nextSchedule && (
-        <div className="bg-gradient-to-r from-orange-500 to-pink-500 rounded-2xl p-4 text-white shadow-lg relative overflow-hidden">
-          <div className="absolute top-0 right-0 p-3 opacity-20">
-            <Clock size={64} />
-          </div>
-          <p className="text-orange-100 text-xs font-bold mb-1">次の出勤日</p>
+        <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm border-l-4 border-l-orange-500">
+          <p className="flex items-center gap-1.5 text-orange-700 text-xs font-bold mb-1">
+            <Clock size={14} />
+            次の出勤日
+          </p>
           <div className="flex items-baseline gap-2 mb-2">
-            <h3 className="text-2xl font-bold">
+            <h3 className="text-2xl font-bold text-gray-900">
               {format(nextSchedule.date, 'M/d')} ({format(nextSchedule.date, 'E', { locale: ja })})
             </h3>
-            <span className="text-lg font-bold opacity-90">
+            <span className="text-lg font-bold text-gray-600 tabular-nums">
               {nextSchedule.startTime} ~ {nextSchedule.endTime}
             </span>
           </div>
           <div className="flex gap-3">
             {nextSchedule.classCount > 0 && (
-              <div className="bg-white/20 px-3 py-1.5 rounded-lg flex items-center gap-2">
+              <div className="bg-gray-100 text-gray-700 px-3 py-1.5 rounded-lg flex items-center gap-2">
                 <BookOpen size={16} />
                 <span className="font-bold text-sm">授業 {nextSchedule.classCount}コマ</span>
               </div>
             )}
             {nextSchedule.hourlyCount > 0 && (
-              <div className="bg-white/20 px-3 py-1.5 rounded-lg flex items-center gap-2">
+              <div className="bg-gray-100 text-gray-700 px-3 py-1.5 rounded-lg flex items-center gap-2">
                 <Clock size={16} />
                 <span className="font-bold text-sm">規定外 {nextSchedule.hourlyCount}件</span>
               </div>

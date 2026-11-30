@@ -106,7 +106,7 @@ export default function ScheduleEventManagement({
   return (
     <section className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
       <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-gray-700">
-        <CalendarDays size={20} className="text-purple-600" />
+        <CalendarDays size={20} className="text-blue-600" />
         塾内予定管理（講師フォーラム・休講など）
       </h2>
       <p className="text-xs text-gray-500 mb-4">
@@ -116,7 +116,7 @@ export default function ScheduleEventManagement({
 
       <form
         onSubmit={handleSubmit}
-        className="bg-purple-50 p-4 rounded-xl border border-purple-100 mb-6 space-y-3"
+        className="bg-blue-50 p-4 rounded-xl border border-blue-100 mb-6 space-y-3"
       >
         <div className="flex items-center justify-between">
           <h3 className="font-bold text-sm text-gray-700 flex items-center gap-2">
@@ -240,7 +240,7 @@ export default function ScheduleEventManagement({
           <button
             type="submit"
             disabled={submitting}
-            className="bg-purple-500 text-white py-2 px-6 rounded-lg font-bold hover:bg-purple-600 shadow-sm btn-interactive disabled:opacity-50"
+            className="bg-blue-500 text-white py-2 px-6 rounded-lg font-bold hover:bg-blue-600 shadow-sm btn-interactive disabled:opacity-50"
           >
             {editingId != null ? '更新' : '登録'}
           </button>

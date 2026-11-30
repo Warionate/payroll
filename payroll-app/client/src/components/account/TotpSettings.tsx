@@ -236,7 +236,7 @@ export default function TotpSettings({ onChanged }: { onChanged?: () => void }) 
             <button
               type="submit"
               disabled={code.length !== 6 || busy}
-              className="bg-purple-600 text-white px-4 rounded-lg font-bold text-sm hover:bg-purple-700 disabled:opacity-50"
+              className="bg-blue-600 text-white px-4 rounded-lg font-bold text-sm hover:bg-blue-700 disabled:opacity-50"
             >
               登録する
             </button>
@@ -247,7 +247,7 @@ export default function TotpSettings({ onChanged }: { onChanged?: () => void }) 
           type="button"
           onClick={start}
           disabled={busy}
-          className="bg-purple-600 text-white px-4 py-2 rounded-lg font-bold text-sm hover:bg-purple-700 disabled:opacity-50"
+          className="bg-blue-600 text-white px-4 py-2 rounded-lg font-bold text-sm hover:bg-blue-700 disabled:opacity-50"
         >
           認証アプリを登録する
         </button>

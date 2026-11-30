@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Check, ChevronLeft, Eye, EyeOff, Fingerprint, ShieldCheck, X } from 'lucide-react';
+import { passkeyErrorMessage, passkeyUnsupportedMessage } from '../utils/passkeyError';
 import { startRegistration } from '@simplewebauthn/browser';
 import { toast } from 'react-hot-toast';
 import { COMMON_PASSWORDS, DEFAULT_RATES, displayNameField, loginIdField } from '@payroll/shared';
@@ -207,6 +208,11 @@ export default function Register() {
   // パスキーはこのボタンで作る（端末は、押した直後でないとパスキーの作成を断るため）。
   // まだアカウントは作らず、確かめたパスキーをサーバに預けておく
   const createPasskey = async () => {
+    const unsupported = passkeyUnsupportedMessage();
+    if (unsupported) {
+      setError(unsupported);
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -215,8 +221,12 @@ export default function Register() {
       try {
         response = await startRegistration({ optionsJSON: options });
       } catch (err) {
-        // 端末のダイアログを閉じた。もう一度押せばよい
-        if ((err as Error).name === 'NotAllowedError') return;
+        // キャンセル・時間切れ・非対応など。理由と次の手を出す
+        const message = passkeyErrorMessage(err);
+        if (message) {
+          setError(message);
+          return;
+        }
         throw err;
       }
       await authApi.signupPasskeyVerify(response);

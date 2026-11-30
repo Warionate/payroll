@@ -91,7 +91,7 @@ export default function UserManagementTable({
                     {u.username !== 'admin' && (
                       <button
                         onClick={() => onUpdateRole(u)}
-                        className="text-gray-400 hover:text-purple-600 transition-colors btn-interactive min-w-[32px] min-h-[32px] flex items-center justify-center pt-1"
+                        className="text-gray-400 hover:text-blue-600 transition-colors btn-interactive min-w-[32px] min-h-[32px] flex items-center justify-center pt-1"
                         title={u.role === 'admin' ? '一般に変更' : '管理者に変更'}
                         aria-label={`${u.username}の権限を${u.role === 'admin' ? '一般' : '管理者'}に変更`}
                       >

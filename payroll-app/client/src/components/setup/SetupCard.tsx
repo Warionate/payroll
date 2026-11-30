@@ -13,7 +13,7 @@ export default function SetupCard({
   children: ReactNode;
 }) {
   return (
-    <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8 animate-fade-in">
+    <section className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 sm:p-8 animate-fade-in">
       <div className="w-12 h-12 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center mb-4">
         {icon}
       </div>

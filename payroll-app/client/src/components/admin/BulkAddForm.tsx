@@ -138,7 +138,7 @@ export default function BulkAddForm({ patternId, onCreateBulkSlots }: Props) {
               key={i}
               className="flex items-center gap-3 bg-white border border-gray-100 rounded-lg px-3 py-2 text-sm"
             >
-              <span className="font-bold text-purple-600 w-10">{slot.period_name}</span>
+              <span className="font-bold text-blue-600 w-10">{slot.period_name}</span>
               <span className="font-mono text-gray-600">
                 {slot.start_time} ~ {slot.end_time}
               </span>
@@ -151,7 +151,7 @@ export default function BulkAddForm({ patternId, onCreateBulkSlots }: Props) {
       <button
         type="button"
         onClick={handleSubmit}
-        className="w-full bg-purple-600 text-white py-2.5 rounded-lg font-bold hover:bg-purple-700 shadow-sm btn-interactive flex items-center justify-center gap-2"
+        className="w-full bg-blue-600 text-white py-2.5 rounded-lg font-bold hover:bg-blue-700 shadow-sm btn-interactive flex items-center justify-center gap-2"
       >
         <Zap size={16} />
         {preview.length}コマを一括追加

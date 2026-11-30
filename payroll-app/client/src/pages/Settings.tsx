@@ -321,16 +321,21 @@ export default function Settings() {
   if (sectionKey && !current) return <Navigate to="/settings" replace />;
 
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="max-w-5xl mx-auto p-4 pb-24 lg:flex lg:gap-8">
+    // デスクトップでは一覧と中身をそれぞれ別にスクロールさせる（一覧が中身と一緒に流れないように）
+    <div className="h-full overflow-y-auto lg:overflow-hidden">
+      <div className="max-w-5xl mx-auto p-4 pb-24 lg:flex lg:gap-4 lg:h-full lg:p-0">
         {/* 一覧（スマホでは項目を開いていないときだけ） */}
-        <aside className={`${current ? 'hidden lg:block' : ''} lg:w-80 lg:shrink-0`}>
+        <aside
+          className={`${current ? 'hidden lg:block' : ''} lg:w-80 lg:shrink-0 lg:overflow-y-auto lg:p-4 lg:pb-8`}
+        >
           <h1 className="text-2xl font-bold text-gray-800 mb-6">設定</h1>
           <SectionList groups={groups} activeKey={current?.key} />
         </aside>
 
         {/* 中身 */}
-        <main className={`${current ? '' : 'hidden lg:block'} flex-1 min-w-0`}>
+        <main
+          className={`${current ? '' : 'hidden lg:block'} flex-1 min-w-0 lg:overflow-y-auto lg:p-4 lg:pb-8`}
+        >
           {current ? (
             <>
               <Link

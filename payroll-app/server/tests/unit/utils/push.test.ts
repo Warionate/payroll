@@ -12,10 +12,8 @@ const { mocks } = vi.hoisted(() => ({
 }));
 
 vi.mock('web-push', () => ({
-  default: {
-    sendNotification: mocks.sendNotification,
-    setVapidDetails: mocks.setVapidDetails,
-  },
+  sendNotification: mocks.sendNotification,
+  setVapidDetails: mocks.setVapidDetails,
 }));
 
 vi.mock('../../../src/db.js', () => ({

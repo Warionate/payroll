@@ -69,7 +69,7 @@ export default function SingleSlotForm({ patternId, onCreateSlot }: Props) {
       <button
         type="button"
         onClick={handleSubmit}
-        className="ml-auto bg-purple-500 text-white text-xs px-4 py-2 rounded-lg font-bold hover:bg-purple-600 shadow-sm btn-interactive"
+        className="ml-auto bg-blue-500 text-white text-xs px-4 py-2 rounded-lg font-bold hover:bg-blue-600 shadow-sm btn-interactive"
       >
         追加
       </button>

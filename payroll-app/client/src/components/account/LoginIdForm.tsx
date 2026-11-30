@@ -60,7 +60,7 @@ export default function LoginIdForm({ onDone }: { onDone?: () => void }) {
         <button
           type="submit"
           disabled={isMainAdmin || updateLoginIdMutation.isPending}
-          className="bg-purple-600 text-white px-4 rounded-lg font-bold text-sm hover:bg-purple-700 disabled:opacity-50"
+          className="bg-blue-600 text-white px-4 rounded-lg font-bold text-sm hover:bg-blue-700 disabled:opacity-50"
         >
           変更
         </button>

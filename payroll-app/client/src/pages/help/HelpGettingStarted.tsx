@@ -239,7 +239,7 @@ export default function HelpGettingStarted() {
       <HelpSection
         id="work"
         icon={Calendar}
-        iconClass="text-indigo-600"
+        iconClass="text-blue-600"
         title="日々の業務（勤務入力）"
       >
         <p className="text-gray-600 mb-4">
@@ -284,7 +284,7 @@ export default function HelpGettingStarted() {
       <HelpSection
         id="calendar"
         icon={CalendarDays}
-        iconClass="text-purple-600"
+        iconClass="text-blue-600"
         title="カレンダー連携"
       >
         <p className="text-gray-600 mb-4">
@@ -292,9 +292,9 @@ export default function HelpGettingStarted() {
         </p>
 
         <div className="space-y-4">
-          <div className="bg-purple-50 p-4 rounded-md">
-            <h3 className="font-semibold text-purple-800 mb-2">設定方法</h3>
-            <ol className="list-decimal list-inside text-purple-700 space-y-1">
+          <div className="bg-blue-50 p-4 rounded-md">
+            <h3 className="font-semibold text-blue-800 mb-2">設定方法</h3>
+            <ol className="list-decimal list-inside text-blue-700 space-y-1">
               <li>
                 <Path>設定 › カレンダー連携</Path> を開く
               </li>

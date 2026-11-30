@@ -16,7 +16,7 @@ export default function ReauthComplete() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-100 p-6">
-      <div className="bg-white rounded-2xl shadow p-6 max-w-sm w-full text-center space-y-3">
+      <div className="bg-white rounded-xl shadow p-6 max-w-sm w-full text-center space-y-3">
         {ok ? (
           <CheckCircle2 className="mx-auto text-green-600" size={40} />
         ) : (

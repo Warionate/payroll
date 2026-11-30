@@ -13,6 +13,7 @@ import {
   HelpCircle,
   Maximize2,
   X,
+  AlertTriangle,
 } from 'lucide-react';
 import { chatApi } from '../../api/chat';
 import { formatApiError } from '../../utils/apiError';
@@ -175,7 +176,7 @@ export default function BroadcastForm() {
                   <button
                     type="button"
                     onClick={() => setIsFullscreen(true)}
-                    className="text-xs text-purple-600 hover:text-purple-800 flex items-center gap-1"
+                    className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1"
                   >
                     <Maximize2 size={14} />
                     全画面
@@ -243,8 +244,9 @@ export default function BroadcastForm() {
                   <div className="flex justify-between items-center mt-1">
                     <div>
                       {isOverLimit && (
-                        <p className="text-xs text-red-600 font-bold">
-                          ⚠️ 文字数制限を超えています
+                        <p className="flex items-center gap-1 text-xs text-red-600 font-bold">
+                          <AlertTriangle size={14} />
+                          文字数制限を超えています
                         </p>
                       )}
                     </div>
@@ -376,7 +378,7 @@ export default function BroadcastForm() {
                   onChange={(e) => setMessage(e.target.value)}
                   className={`flex-1 w-full p-6 bg-slate-800 text-slate-100 rounded-xl border-2 ${
                     isOverLimit ? 'border-red-500' : 'border-slate-700'
-                  } focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none font-mono resize-none`}
+                  } focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none font-mono resize-none`}
                   placeholder="メッセージを入力...&#10;&#10;ツールバーのボタンで書式を挿入できます&#10;ESCキーで全画面を終了"
                   onKeyDown={(e) => {
                     if (e.key === 'Escape') {
@@ -387,7 +389,10 @@ export default function BroadcastForm() {
                 <div className="flex justify-between items-center mt-2">
                   <div>
                     {isOverLimit && (
-                      <p className="text-sm text-red-500 font-bold">⚠️ 文字数制限を超えています</p>
+                      <p className="flex items-center gap-1 text-sm text-red-500 font-bold">
+                        <AlertTriangle size={16} />
+                        文字数制限を超えています
+                      </p>
                     )}
                   </div>
                   <p

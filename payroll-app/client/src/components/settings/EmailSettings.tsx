@@ -67,7 +67,7 @@ export default function EmailSettings() {
   return (
     <section>
       <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
-        <Mail className="text-purple-600" />
+        <Mail className="text-blue-600" />
         メールアドレス
       </h2>
 
@@ -110,7 +110,7 @@ export default function EmailSettings() {
           <button
             type="submit"
             disabled={busy}
-            className="bg-purple-600 text-white px-4 rounded-lg font-bold text-sm hover:bg-purple-700 disabled:opacity-50"
+            className="bg-blue-600 text-white px-4 rounded-lg font-bold text-sm hover:bg-blue-700 disabled:opacity-50"
           >
             確認メールを送る
           </button>

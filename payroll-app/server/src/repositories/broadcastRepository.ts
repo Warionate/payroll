@@ -115,6 +115,8 @@ export const broadcastRepository = {
         send_push: sendPush ? 1 : 0,
         show_on_open: showOnOpen ? 1 : 0,
         updated_at: sql`CURRENT_TIMESTAMP`,
+        // 期限を延ばして再び有効になった配信も、次に切れたときに掃除の対象へ戻す
+        files_cleaned_at: null,
       })
       .where(and(eq(broadcasts.id, Number(id)), isNull(broadcasts.deleted_at)))
       .run();

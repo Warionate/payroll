@@ -149,7 +149,7 @@ export default function AccountSettings({ part }: { part?: AccountPart } = {}) {
   return (
     <section>
       <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
-        <User className="text-purple-600" />
+        <User className="text-blue-600" />
         アカウント設定
       </h2>
 
@@ -170,7 +170,7 @@ export default function AccountSettings({ part }: { part?: AccountPart } = {}) {
                 />
                 <button
                   type="submit"
-                  className="bg-purple-600 text-white px-4 rounded-lg font-bold text-sm hover:bg-purple-700"
+                  className="bg-blue-600 text-white px-4 rounded-lg font-bold text-sm hover:bg-blue-700"
                 >
                   更新
                 </button>

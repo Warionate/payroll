@@ -52,7 +52,7 @@ export default function SlotRow({ slot, onUpdateSlot, onDeleteSlot }: Props) {
 
   if (editing) {
     return (
-      <div className="flex flex-wrap items-center gap-2 bg-purple-50 p-3 rounded-lg text-sm border border-purple-200">
+      <div className="flex flex-wrap items-center gap-2 bg-blue-50 p-3 rounded-lg text-sm border border-blue-200">
         <input
           type="text"
           value={editData.period_name}
@@ -103,7 +103,7 @@ export default function SlotRow({ slot, onUpdateSlot, onDeleteSlot }: Props) {
       <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
         <button
           onClick={startEdit}
-          className="text-gray-300 hover:text-purple-500 transition-colors btn-interactive min-w-[32px] min-h-[32px] flex items-center justify-center"
+          className="text-gray-300 hover:text-blue-500 transition-colors btn-interactive min-w-[32px] min-h-[32px] flex items-center justify-center"
           title="編集"
           aria-label={`${slot.period_name}を編集`}
         >

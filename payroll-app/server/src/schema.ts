@@ -207,6 +207,7 @@ export const broadcasts = sqliteTable(
     category: text('category').default('general'),
     expires_at: text('expires_at'),
     deleted_at: text('deleted_at'),
+    files_cleaned_at: text('files_cleaned_at'),
     send_push: integer('send_push').default(1),
     show_on_open: integer('show_on_open').default(0),
     created_at: text('created_at').default(sql`(CURRENT_TIMESTAMP)`),
