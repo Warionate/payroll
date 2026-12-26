@@ -115,6 +115,8 @@ payroll-app/
 
 | ドキュメント                             | 内容                                            |
 | ---------------------------------------- | ----------------------------------------------- |
+| [ARCHITECTURE.md](./ARCHITECTURE.md)     | 全体構成図と内部レイヤー                        |
+| [SECURITY.md](./SECURITY.md)             | 認証・暗号化・多層防御の実装詳細                |
 | [USAGE.md](./USAGE.md)                   | エンドユーザー向け操作ガイド                    |
 | [client/TESTING.md](./client/TESTING.md) | フロントエンドテストガイド                      |
 | [worker/README.md](./worker/README.md)   | Cloudflare Worker（メンテナンスフォールバック） |

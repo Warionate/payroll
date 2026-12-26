@@ -24,6 +24,12 @@ flowchart LR
 
 それぞれの起動方法は各ディレクトリの README を参照してください。
 
+## ドキュメント
+
+- [`payroll-app/ARCHITECTURE.md`](./payroll-app/ARCHITECTURE.md) — 全体構成図（Cloudflare Worker 連携・メンテ切替）とアプリ内部レイヤー
+- [`payroll-app/SECURITY.md`](./payroll-app/SECURITY.md) — JWT 二層・Argon2id・WebAuthn パスキー / TOTP / OIDC・AES-256-GCM 等のセキュリティ設計
+- [`payroll-app/USAGE.md`](./payroll-app/USAGE.md) — エンドユーザー向け操作ガイド
+
 ## ライセンス
 
 [MIT](./LICENSE)。同梱の Noto Sans JP フォントは SIL Open Font License 1.1 です（[THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)）。
