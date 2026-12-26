@@ -1,0 +1,125 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1772871263266,
+      "tag": "0000_daffy_wonder_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1776745670151,
+      "tag": "0001_add_schedule_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1778716800000,
+      "tag": "0002_add_pattern_archive",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1779302400000,
+      "tag": "0003_add_broadcast_notification_options",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1782361596795,
+      "tag": "0004_add_refresh_token_revoked_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1790229600000,
+      "tag": "0005_add_oidc",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1790233200000,
+      "tag": "0006_add_webauthn",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1790236800000,
+      "tag": "0007_add_email",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1790240400000,
+      "tag": "0008_add_sessions_security_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1790244000000,
+      "tag": "0009_add_totp",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1790247600000,
+      "tag": "0010_add_display_name",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1790251200000,
+      "tag": "0011_add_setup_deadline",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1790254800000,
+      "tag": "0012_add_mfa_trusted_until",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1790258400000,
+      "tag": "0013_add_calendar_token_hash",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1790262000000,
+      "tag": "0014_add_oidc_mfa",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1793430000000,
+      "tag": "0015_add_webauthn_handle",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1793520000000,
+      "tag": "0016_add_broadcast_files_cleaned_at",
+      "breakpoints": true
+    }
+  ]
+}
