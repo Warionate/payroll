@@ -7,6 +7,7 @@ on:
   pull_request:
     branches: [main]
     paths: ['payroll-status/**', '.github/workflows/status-ci.yml']
+  workflow_dispatch:
 
 defaults:
   run:

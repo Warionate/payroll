@@ -32,7 +32,7 @@ try {
   db.pragma('foreign_keys = ON');
   logger.info('Foreign key constraints enabled');
 
-  // Performance optimizations for ARM A1.Flex (4 OCPU / 24GB RAM)
+  // SQLite performance optimizations
   db.pragma('busy_timeout = 5000'); // 5 seconds busy timeout
   db.pragma('cache_size = -64000'); // 64MB cache
   db.pragma('temp_store = MEMORY'); // Use memory for temp storage
